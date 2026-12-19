@@ -57,11 +57,10 @@ export function todayDateString(): string {
 	return toKstIso(new Date());
 }
 
-/**
- * 날짜 문자열을 KST ISO 8601 형식으로 변환한다.
- * 타임존 정보가 없는 문자열(예: "2026-03-14 00:34", "2026.03.14 00:34")은 KST로 간주한다.
- */
-export function parseDate(dateStr: string): string {
+/** Treat local dates as KST and use the current KST time for missing or unparseable dates. */
+export function parseDate(dateStr?: string | null): string {
+	if (!dateStr) return todayDateString();
+
 	// "2026.03.14 00:34" or "2026-03-14 00:34" (no timezone → KST)
 	const localMatch = dateStr.match(
 		/^(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?$/,
@@ -81,7 +80,7 @@ export function parseDate(dateStr: string): string {
 	// RFC 2822 or ISO with timezone — parse normally then format as KST
 	const date = new Date(dateStr);
 	if (Number.isNaN(date.getTime())) {
-		return toKstIso(new Date());
+		return todayDateString();
 	}
 	return toKstIso(date);
 }

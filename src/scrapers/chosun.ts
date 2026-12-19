@@ -1,4 +1,4 @@
-import { cleanText, decodeEntities, fetchWithRetry, parseDate, toKstIso } from "./base";
+import { cleanText, decodeEntities, fetchWithRetry, parseDate } from "./base";
 import type { NewspaperScraper, ScrapedArticle } from "./types";
 
 const CHOSUN_BASE = "https://www.chosun.com";
@@ -106,7 +106,6 @@ export class ChosunScraper implements NewspaperScraper {
 		const url = path.startsWith("http") ? path : `${CHOSUN_BASE}${path}`;
 		const summary = item.description?.basic ?? null;
 		const dateStr = item.first_publish_date ?? item.display_date ?? item.publish_date;
-		const publishedAt = dateStr ? parseDate(dateStr) : toKstIso(new Date());
 		const imageUrl = item.promo_items?.basic?.url ?? null;
 
 		return {
@@ -114,7 +113,7 @@ export class ChosunScraper implements NewspaperScraper {
 			title: this.cleanTitle(title),
 			url,
 			summary: summary ? summary.slice(0, 200) : null,
-			published_at: publishedAt,
+			published_at: parseDate(dateStr),
 			image_url: imageUrl,
 		};
 	}
@@ -264,7 +263,7 @@ export class ChosunScraper implements NewspaperScraper {
 					title: this.cleanTitle(title),
 					url: fullUrl,
 					summary: prologue ? cleanText(prologue).slice(0, 200) : null,
-					published_at: createDate ? parseDate(createDate) : toKstIso(new Date()),
+					published_at: parseDate(createDate),
 					image_url: null,
 				});
 			}
@@ -337,7 +336,7 @@ export class ChosunScraper implements NewspaperScraper {
 				url,
 				// anchor fallback has no preview text — degraded mode, null is acceptable
 				summary: null,
-				published_at: toKstIso(new Date()),
+				published_at: parseDate(),
 				image_url: null,
 			});
 		}
@@ -378,7 +377,7 @@ export class ChosunScraper implements NewspaperScraper {
 				url,
 				// RSS fallback has no preview text — degraded mode, null is acceptable
 				summary: null,
-				published_at: pubDate ? parseDate(pubDate) : toKstIso(new Date()),
+				published_at: parseDate(pubDate),
 				image_url: null,
 			});
 		}

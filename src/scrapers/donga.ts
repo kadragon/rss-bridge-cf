@@ -48,7 +48,7 @@ export class DongaScraper implements NewspaperScraper {
 			title: cleanTitle || title,
 			url: link,
 			summary: description ? stripHtmlTags(description).trim().slice(0, 200) : null,
-			published_at: pubDate ? parseDate(pubDate) : new Date().toISOString(),
+			published_at: parseDate(pubDate),
 			image_url: null,
 		};
 	}
