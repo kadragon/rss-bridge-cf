@@ -50,7 +50,7 @@ export class KhanScraper implements NewspaperScraper {
 					title: title.replace(/^\[사설\]\s*/, "").trim(),
 					url,
 					summary: null,
-					published_at: new Date().toISOString(),
+					published_at: parseDate(),
 					image_url: null,
 				});
 			}
@@ -82,16 +82,8 @@ export class KhanScraper implements NewspaperScraper {
 
 		// Date from <p class="date">
 		const dateMatch = html.match(/<p[^>]*class="date"[^>]*>([\s\S]*?)<\/p>/);
-		let publishedAt = new Date().toISOString();
-		if (dateMatch) {
-			const dateText = cleanText(dateMatch[1]).trim();
-			const parsed = dateText.match(/(\d{4})\.(\d{2})\.(\d{2})\s+(\d{2}):(\d{2})/);
-			if (parsed) {
-				publishedAt = parseDate(
-					`${parsed[1]}-${parsed[2]}-${parsed[3]}T${parsed[4]}:${parsed[5]}:00`,
-				);
-			}
-		}
+		const dateText =
+			dateMatch && cleanText(dateMatch[1]).match(/\d{4}\.\d{2}\.\d{2}\s+\d{2}:\d{2}/);
 
 		// Image from <img src="...">
 		const imgMatch = html.match(/<img[^>]*src="([^"]+)"/);
@@ -102,7 +94,7 @@ export class KhanScraper implements NewspaperScraper {
 			title,
 			url,
 			summary,
-			published_at: publishedAt,
+			published_at: parseDate(dateText?.[0].replace(/\s+/, " ")),
 			image_url: imageUrl,
 		};
 	}

@@ -119,7 +119,6 @@ export class HaniScraper implements NewspaperScraper {
 		const summary = subtitle || toPlainSummary(item.prologue);
 
 		const dateStr = item.createDate ?? item.published_at;
-		const publishedAt = dateStr ? parseDate(dateStr) : parseDate(new Date().toISOString());
 
 		const imageUrl = item.thumbnail ?? null;
 
@@ -128,7 +127,7 @@ export class HaniScraper implements NewspaperScraper {
 			title,
 			url,
 			summary,
-			published_at: publishedAt,
+			published_at: parseDate(dateStr),
 			image_url: imageUrl,
 		};
 	}
@@ -181,11 +180,11 @@ export class HaniScraper implements NewspaperScraper {
 		const dateMatch = surrounding.match(
 			/(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})[\s]*(\d{1,2}:\d{2})?/,
 		);
-		const publishedAt = dateMatch
-			? parseDate(
-					`${dateMatch[1]}-${dateMatch[2].padStart(2, "0")}-${dateMatch[3].padStart(2, "0")}T${dateMatch[4] ?? "00:00"}:00`,
-				)
-			: new Date().toISOString();
+		const publishedAt = parseDate(
+			dateMatch
+				? `${dateMatch[1]}-${dateMatch[2]}-${dateMatch[3]}T${dateMatch[4] ?? "00:00"}:00`
+				: undefined,
+		);
 
 		const imgMatch = surrounding.match(/<img[^>]*src="([^"]+)"/);
 		const imageUrl = imgMatch ? imgMatch[1] : null;
