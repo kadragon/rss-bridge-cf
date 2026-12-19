@@ -1,8 +1,9 @@
+import { newspaperSources } from "../feeds";
 import { cleanText, fetchWithRetry, parseDate } from "./base";
 import type { NewspaperScraper, ScrapedArticle } from "./types";
 
 export class JoongangScraper implements NewspaperScraper {
-	readonly name = "중앙일보";
+	readonly name = newspaperSources.joongang;
 	private readonly baseUrl = "https://www.joongang.co.kr";
 	private readonly url = "https://www.joongang.co.kr/opinion/editorialcolumn";
 

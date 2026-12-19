@@ -1,8 +1,9 @@
+import { newspaperSources } from "../feeds";
 import { decodeEntities, fetchWithRetry, parseDate, stripHtmlTags } from "./base";
 import type { NewspaperScraper, ScrapedArticle } from "./types";
 
 export class DongaScraper implements NewspaperScraper {
-	readonly name = "동아일보";
+	readonly name = newspaperSources.donga;
 	private readonly url = "https://rss.donga.com/editorials.xml";
 
 	async scrape(): Promise<ScrapedArticle[]> {
