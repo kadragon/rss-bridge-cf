@@ -116,6 +116,39 @@ describe("Hourly feed collection", () => {
 		expect(applyScrapeResults).toHaveBeenCalledWith(db, name, articles);
 	});
 
+	it("reconciles newspapers but skips Damoang when summary lookups fail", async () => {
+		const article = {
+			newspaper: "한겨레",
+			title: "Title",
+			url: "https://www.hani.co.kr/arti/opinion/1.html",
+			summary: null,
+			published_at: "2026-12-12T01:30:00+09:00",
+			image_url: null,
+		};
+		vi.mocked(getAllScrapers).mockReturnValue([
+			{ name: article.newspaper, scrape: async () => [article] },
+		]);
+		vi.spyOn(DamoangScraper.prototype, "scrape").mockResolvedValue({
+			articles: [{ ...article, newspaper: "다모앙 뉴스", url: "https://damoang.net/new/1" }],
+			fetchDetails: true,
+		});
+		const error = new Error("lookup failed");
+		vi.mocked(storedSummaries).mockRejectedValueOnce(error).mockRejectedValueOnce(error);
+		const counts = { inserted: 1, removed: 2, restored: 3 };
+		vi.mocked(applyScrapeResults).mockResolvedValueOnce(counts);
+
+		expect(await handleCron(db)).toEqual({
+			totalInserted: 1,
+			results: [
+				{ newspaper: "한겨레", ...counts },
+				{ newspaper: "다모앙 뉴스", inserted: 0, removed: 0, restored: 0, error: "lookup failed" },
+			],
+		});
+		expect(storedSummaries).toHaveBeenCalledTimes(2);
+		expect(applyScrapeResults).toHaveBeenCalledExactlyOnceWith(db, article.newspaper, [article]);
+		expect(insertArticles).not.toHaveBeenCalled();
+	});
+
 	it("keeps newspaper results when Damoang is unavailable", async () => {
 		vi.mocked(getAllScrapers).mockReturnValue([{ name: "한겨레", scrape: async () => [] }]);
 		vi.spyOn(DamoangScraper.prototype, "scrape").mockRejectedValue(new Error("unavailable"));
