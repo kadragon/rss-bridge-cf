@@ -116,6 +116,37 @@ describe("Hourly feed collection", () => {
 		expect(applyScrapeResults).toHaveBeenCalledWith(db, name, articles);
 	});
 
+	it("fetches fresh previews first and rotates retries one position per hour", async () => {
+		const name = "중앙일보";
+		const articles = [1, 2, 3, 4, 5, 6, 7].map((id) => ({
+			newspaper: name,
+			title: "Title",
+			url: `https://www.joongang.co.kr/article/${id}`,
+			summary: null,
+			published_at: "2026-12-12T01:30:00+09:00",
+			image_url: null,
+		}));
+		articles[5].url = "https://example.org/article/6";
+		vi.mocked(getAllScrapers).mockReturnValue([{ name, scrape: async () => articles }]);
+		vi.spyOn(DamoangScraper.prototype, "scrape").mockResolvedValue({
+			articles: [],
+			fetchDetails: false,
+		});
+		const stored = new Map(articles.slice(0, 4).map((item) => [item.url, false]));
+		stored.set(articles[4].url, true);
+		vi.mocked(storedSummaries).mockResolvedValueOnce(stored);
+		vi.spyOn(Date, "now").mockReturnValue(7 * 3_600_000);
+		const fetch = vi.fn(async (_url: string) => new Response(""));
+		vi.stubGlobal("fetch", fetch);
+
+		await handleCron(db);
+		expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+			articles[6].url,
+			articles[3].url,
+			articles[0].url,
+		]);
+	});
+
 	it("reconciles newspapers but skips Damoang when summary lookups fail", async () => {
 		const article = {
 			newspaper: "한겨레",

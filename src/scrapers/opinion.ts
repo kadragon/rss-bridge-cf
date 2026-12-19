@@ -1,5 +1,5 @@
 import { feedSources } from "../feeds";
-import { cleanText, fetchWithRetry } from "./base";
+import { cleanText, fetchWithRetry, selectPendingSummaries } from "./base";
 import type { ScrapedArticle } from "./types";
 
 const origins = new Map<string, string>([
@@ -69,15 +69,12 @@ function preview(head: string, title: string): string | null {
 export async function fillOpinionPreviews(missing: ScrapedArticle[], stored: Map<string, boolean>) {
 	const candidates = missing.filter(({ url, newspaper }) => {
 		const parsed = URL.parse(url);
-		return parsed && parsed.origin === origins.get(newspaper) && !stored.get(url);
+		return parsed && parsed.origin === origins.get(newspaper);
 	});
-	const fresh = candidates.filter((item) => !stored.has(item.url));
-	const retry = candidates.filter((item) => stored.has(item.url));
-	const offset = retry.length ? Math.floor(Date.now() / 3_600_000) % retry.length : 0;
-	const pending = [...fresh, ...retry.slice(offset), ...retry.slice(0, offset)].slice(
-		0,
-		MAX_PER_PAPER,
-	);
+	const pending = selectPendingSummaries(candidates, stored, {
+		limit: MAX_PER_PAPER,
+		hourlyStep: 1,
+	});
 	for (const item of pending) {
 		try {
 			const response = await fetchWithRetry(

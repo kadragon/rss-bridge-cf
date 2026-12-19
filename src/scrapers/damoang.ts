@@ -4,6 +4,7 @@ import {
 	parseDamoangRss,
 	parsePostsFromResponse,
 } from "../parsers/damoang";
+import { selectPendingSummaries } from "./base";
 import type { ScrapedArticle } from "./types";
 
 const BASE_URL = "https://damoang.net";
@@ -41,14 +42,10 @@ export class DamoangScraper {
 	}
 
 	async fetchContent(articles: ScrapedArticle[], stored: Map<string, boolean>): Promise<void> {
-		const fresh = articles.filter((item) => !stored.has(item.url));
-		const retry = articles.filter((item) => stored.get(item.url) === false);
-		const hour = Math.floor(Date.now() / 3_600_000);
-		const offset = retry.length ? (hour * MAX_DETAILS_PER_RUN) % retry.length : 0;
-		const pending = [...fresh, ...retry.slice(offset), ...retry.slice(0, offset)].slice(
-			0,
-			MAX_DETAILS_PER_RUN,
-		);
+		const pending = selectPendingSummaries(articles, stored, {
+			limit: MAX_DETAILS_PER_RUN,
+			hourlyStep: MAX_DETAILS_PER_RUN,
+		});
 		let next = 0;
 		async function worker() {
 			while (next < pending.length) {

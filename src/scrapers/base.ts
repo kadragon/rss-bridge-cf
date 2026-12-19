@@ -1,3 +1,5 @@
+import type { ScrapedArticle } from "./types";
+
 const DEFAULT_HEADERS: Record<string, string> = {
 	"User-Agent":
 		"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
@@ -37,6 +39,18 @@ export async function fetchWithRetry(
 	}
 
 	throw lastError ?? new Error(`Failed to fetch ${url}`);
+}
+
+export function selectPendingSummaries(
+	articles: ScrapedArticle[],
+	stored: ReadonlyMap<string, boolean>,
+	{ limit, hourlyStep }: { limit: number; hourlyStep: number },
+): ScrapedArticle[] {
+	const fresh = articles.filter((item) => !stored.has(item.url));
+	const retry = articles.filter((item) => stored.get(item.url) === false);
+	const hour = Math.floor(Date.now() / 3_600_000);
+	const offset = retry.length ? (hour * hourlyStep) % retry.length : 0;
+	return [...fresh, ...retry.slice(offset), ...retry.slice(0, offset)].slice(0, limit);
 }
 
 export function todayDateString(): string {
