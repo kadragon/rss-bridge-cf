@@ -3,70 +3,77 @@ import { DamoangScraper } from "../scrapers/damoang";
 import { getAllScrapers } from "../scrapers/index";
 import { fillOpinionPreviews } from "../scrapers/opinion";
 import { getPublicScrapers } from "../scrapers/public";
+import type { NewspaperScraper, ScrapedArticle } from "../scrapers/types";
 
-export async function handleCron(db: D1Database): Promise<{
-	results: {
-		newspaper: string;
-		inserted: number;
-		removed: number;
-		restored: number;
-		error?: string;
-	}[];
-	totalInserted: number;
-}> {
+interface CollectionResult {
+	newspaper: string;
+	inserted: number;
+	removed: number;
+	restored: number;
+	error?: string;
+}
+
+async function collectNewspaper(db: D1Database, scraper: NewspaperScraper) {
+	const articles = await scraper.scrape();
+	const missing = articles.filter((article) => !article.summary);
+	if (missing.length) {
+		try {
+			const stored = await storedSummaries(
+				db,
+				scraper.name,
+				missing.map((item) => item.url),
+			);
+			await fillOpinionPreviews(missing, stored);
+		} catch (error) {
+			console.warn(`[CRON] Skipping previews for ${scraper.name}`, error);
+		}
+	}
+	return applyScrapeResults(db, scraper.name, articles);
+}
+
+async function insertOnly(db: D1Database, articles: ScrapedArticle[]) {
+	const inserted = await insertArticles(db, articles);
+	return { inserted, removed: 0, restored: 0 };
+}
+
+async function collectDamoang(db: D1Database, scraper: DamoangScraper) {
+	const { articles, fetchDetails } = await scraper.scrape();
+	if (fetchDetails) {
+		const stored = await storedSummaries(
+			db,
+			scraper.name,
+			articles.map((item) => item.url),
+		);
+		await scraper.fetchContent(articles, stored);
+	}
+	return insertOnly(db, articles);
+}
+
+function collectionJobs(db: D1Database) {
 	const damoang = new DamoangScraper();
-	const publicScrapers = getPublicScrapers();
-	const scrapers = [...getAllScrapers(), damoang, ...publicScrapers];
-	const results: {
-		newspaper: string;
-		inserted: number;
-		removed: number;
-		restored: number;
-		error?: string;
-	}[] = [];
+	return [
+		...getAllScrapers().map((scraper) => ({
+			name: scraper.name,
+			run: () => collectNewspaper(db, scraper),
+		})),
+		{ name: damoang.name, run: () => collectDamoang(db, damoang) },
+		...getPublicScrapers().map((scraper) => ({
+			name: scraper.name,
+			run: async () => insertOnly(db, await scraper.scrape()),
+		})),
+	];
+}
+
+export async function handleCron(db: D1Database) {
+	const jobs = collectionJobs(db);
+	const settled = await Promise.allSettled(jobs.map((job) => job.run()));
+	const results: CollectionResult[] = [];
 	let totalInserted = 0;
 
-	const settled = await Promise.allSettled(
-		scrapers.map(async (scraper) => {
-			if (scraper instanceof DamoangScraper) {
-				const { articles, fetchDetails } = await scraper.scrape();
-				if (fetchDetails) {
-					const stored = await storedSummaries(
-						db,
-						scraper.name,
-						articles.map((item) => item.url),
-					);
-					await scraper.fetchContent(articles, stored);
-				}
-				const inserted = await insertArticles(db, articles);
-				return { newspaper: scraper.name, inserted, removed: 0, restored: 0 };
-			}
-			const articles = await scraper.scrape();
-			if (publicScrapers.includes(scraper)) {
-				const inserted = await insertArticles(db, articles);
-				return { newspaper: scraper.name, inserted, removed: 0, restored: 0 };
-			}
-			const missing = articles.filter((article) => !article.summary);
-			if (missing.length) {
-				try {
-					const stored = await storedSummaries(
-						db,
-						scraper.name,
-						missing.map((item) => item.url),
-					);
-					await fillOpinionPreviews(missing, stored);
-				} catch (error) {
-					console.warn(`[CRON] Skipping previews for ${scraper.name}`, error);
-				}
-			}
-			const { inserted, removed, restored } = await applyScrapeResults(db, scraper.name, articles);
-			return { newspaper: scraper.name, inserted, removed, restored };
-		}),
-	);
-
 	for (const [index, result] of settled.entries()) {
+		const newspaper = jobs[index].name;
 		if (result.status === "fulfilled") {
-			const { newspaper, inserted, removed, restored } = result.value;
+			const { inserted, removed, restored } = result.value;
 			totalInserted += inserted;
 			results.push({ newspaper, inserted, removed, restored });
 			console.log(
@@ -75,13 +82,7 @@ export async function handleCron(db: D1Database): Promise<{
 		} else {
 			const message =
 				result.reason instanceof Error ? result.reason.message : String(result.reason);
-			results.push({
-				newspaper: scrapers[index].name,
-				inserted: 0,
-				removed: 0,
-				restored: 0,
-				error: message,
-			});
+			results.push({ newspaper, inserted: 0, removed: 0, restored: 0, error: message });
 			console.error(`[CRON] error - ${message}`);
 		}
 	}
