@@ -1,3 +1,4 @@
+import { newspaperSources } from "../feeds";
 import { cleanText, decodeEntities, fetchWithRetry, parseDate } from "./base";
 import type { NewspaperScraper, ScrapedArticle } from "./types";
 
@@ -36,7 +37,7 @@ interface ArcApiResponse {
 }
 
 export class ChosunScraper implements NewspaperScraper {
-	readonly name = "조선일보";
+	readonly name = newspaperSources.chosun;
 
 	async scrape(): Promise<ScrapedArticle[]> {
 		// Strategy 1: Fusion API

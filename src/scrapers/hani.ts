@@ -1,3 +1,4 @@
+import { newspaperSources } from "../feeds";
 import { cleanText, fetchWithRetry, parseDate } from "./base";
 import { toPlainSummary } from "./opinion";
 import type { NewspaperScraper, ScrapedArticle } from "./types";
@@ -15,7 +16,7 @@ interface NextDataArticle {
 }
 
 export class HaniScraper implements NewspaperScraper {
-	readonly name = "한겨레";
+	readonly name = newspaperSources.hani;
 	private readonly url = "https://www.hani.co.kr/arti/opinion/editorial";
 	private readonly baseUrl = "https://www.hani.co.kr";
 
