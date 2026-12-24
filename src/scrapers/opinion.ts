@@ -1,14 +1,5 @@
-import { feedSources } from "../feeds";
 import { cleanText, fetchWithRetry, selectPendingSummaries } from "./base";
 import type { ScrapedArticle } from "./types";
-
-const origins = new Map<string, string>([
-	[feedSources.joongang, "https://www.joongang.co.kr"],
-	[feedSources.hani, "https://www.hani.co.kr"],
-	[feedSources.chosun, "https://www.chosun.com"],
-	[feedSources.khan, "https://www.khan.co.kr"],
-	[feedSources.donga, "https://www.donga.com"],
-]);
 
 const MAX_PER_PAPER = 3;
 
@@ -66,11 +57,12 @@ function preview(head: string, title: string): string | null {
 	return null;
 }
 
-export async function fillOpinionPreviews(missing: ScrapedArticle[], stored: Map<string, boolean>) {
-	const candidates = missing.filter(({ url, newspaper }) => {
-		const parsed = URL.parse(url);
-		return parsed && parsed.origin === origins.get(newspaper);
-	});
+export async function fillOpinionPreviews(
+	origin: string,
+	missing: ScrapedArticle[],
+	stored: Map<string, boolean>,
+) {
+	const candidates = missing.filter(({ url }) => URL.parse(url)?.origin === origin);
 	const pending = selectPendingSummaries(candidates, stored, {
 		limit: MAX_PER_PAPER,
 		hourlyStep: 1,

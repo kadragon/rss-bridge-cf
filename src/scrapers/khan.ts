@@ -4,6 +4,7 @@ import type { NewspaperScraper, ScrapedArticle } from "./types";
 
 export class KhanScraper implements NewspaperScraper {
 	readonly name = newspaperSources.khan;
+	readonly origin = "https://www.khan.co.kr";
 	private readonly url = "https://www.khan.co.kr/opinion/editorial/articles";
 
 	async scrape(): Promise<ScrapedArticle[]> {

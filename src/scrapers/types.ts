@@ -7,7 +7,12 @@ export interface ScrapedArticle {
 	image_url: string | null;
 }
 
-export interface NewspaperScraper {
+export interface SourceScraper {
 	readonly name: string;
 	scrape(): Promise<ScrapedArticle[]>;
+}
+
+export interface NewspaperScraper extends SourceScraper {
+	/** Exact origin of the article pages that previews may be fetched from. */
+	readonly origin: string;
 }

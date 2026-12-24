@@ -69,7 +69,9 @@ describe("Hourly feed collection", () => {
 			image_url: null,
 		}));
 		articles[2].url = "https://www.joongang.co.kr.example.org/article/3";
-		vi.mocked(getAllScrapers).mockReturnValue([{ name, scrape: async () => articles }]);
+		vi.mocked(getAllScrapers).mockReturnValue([
+			{ name, origin: "https://www.joongang.co.kr", scrape: async () => articles },
+		]);
 		vi.spyOn(DamoangScraper.prototype, "scrape").mockResolvedValue({
 			articles: [],
 			fetchDetails: false,
@@ -127,7 +129,9 @@ describe("Hourly feed collection", () => {
 			image_url: null,
 		}));
 		articles[5].url = "https://example.org/article/6";
-		vi.mocked(getAllScrapers).mockReturnValue([{ name, scrape: async () => articles }]);
+		vi.mocked(getAllScrapers).mockReturnValue([
+			{ name, origin: "https://www.joongang.co.kr", scrape: async () => articles },
+		]);
 		vi.spyOn(DamoangScraper.prototype, "scrape").mockResolvedValue({
 			articles: [],
 			fetchDetails: false,
@@ -157,7 +161,7 @@ describe("Hourly feed collection", () => {
 			image_url: null,
 		};
 		vi.mocked(getAllScrapers).mockReturnValue([
-			{ name: article.newspaper, scrape: async () => [article] },
+			{ name: article.newspaper, origin: "https://www.hani.co.kr", scrape: async () => [article] },
 		]);
 		vi.spyOn(DamoangScraper.prototype, "scrape").mockResolvedValue({
 			articles: [{ ...article, newspaper: "다모앙 뉴스", url: "https://damoang.net/new/1" }],
@@ -181,7 +185,9 @@ describe("Hourly feed collection", () => {
 	});
 
 	it("keeps newspaper results when Damoang is unavailable", async () => {
-		vi.mocked(getAllScrapers).mockReturnValue([{ name: "한겨레", scrape: async () => [] }]);
+		vi.mocked(getAllScrapers).mockReturnValue([
+			{ name: "한겨레", origin: "https://www.hani.co.kr", scrape: async () => [] },
+		]);
 		vi.spyOn(DamoangScraper.prototype, "scrape").mockRejectedValue(new Error("unavailable"));
 		const result = await handleCron(db);
 		expect(result.totalInserted).toBe(2);
@@ -191,7 +197,11 @@ describe("Hourly feed collection", () => {
 
 	it("stores Damoang without removal checks when a newspaper fails", async () => {
 		vi.mocked(getAllScrapers).mockReturnValue([
-			{ name: "한겨레", scrape: vi.fn().mockRejectedValue(new Error("timeout")) },
+			{
+				name: "한겨레",
+				origin: "https://www.hani.co.kr",
+				scrape: vi.fn().mockRejectedValue(new Error("timeout")),
+			},
 		]);
 		vi.spyOn(DamoangScraper.prototype, "scrape").mockResolvedValue({
 			articles: [],
@@ -217,7 +227,11 @@ describe("Hourly feed collection", () => {
 		const nars = article("국회입법조사처 정책연구 용역");
 		const scourt = article("대법원 주요판결 일반행정");
 		vi.mocked(getAllScrapers).mockReturnValue([
-			{ name: "한겨레", scrape: vi.fn().mockRejectedValue(new Error("timeout")) },
+			{
+				name: "한겨레",
+				origin: "https://www.hani.co.kr",
+				scrape: vi.fn().mockRejectedValue(new Error("timeout")),
+			},
 		]);
 		vi.mocked(getPublicScrapers).mockReturnValue([
 			{ name: nars.newspaper, scrape: async () => [nars] },

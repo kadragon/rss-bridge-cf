@@ -39,6 +39,7 @@ interface ArcApiResponse {
 
 export class ChosunScraper implements NewspaperScraper {
 	readonly name = newspaperSources.chosun;
+	readonly origin = CHOSUN_BASE;
 
 	async scrape(): Promise<ScrapedArticle[]> {
 		// Strategy 1: Fusion API

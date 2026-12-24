@@ -5,6 +5,7 @@ import type { NewspaperScraper, ScrapedArticle } from "./types";
 
 export class DongaScraper implements NewspaperScraper {
 	readonly name = newspaperSources.donga;
+	readonly origin = "https://www.donga.com";
 	private readonly url = "https://rss.donga.com/editorials.xml";
 
 	async scrape(): Promise<ScrapedArticle[]> {

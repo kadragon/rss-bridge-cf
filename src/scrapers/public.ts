@@ -1,6 +1,6 @@
 import { feedSources } from "../feeds";
 import { decodeEntities, fetchWithRetry, parseDate, todayDateString } from "./base";
-import type { NewspaperScraper, ScrapedArticle } from "./types";
+import type { ScrapedArticle, SourceScraper } from "./types";
 
 type Row = Record<string, unknown>;
 
@@ -148,7 +148,7 @@ async function scourt(): Promise<ScrapedArticle[]> {
 	});
 }
 
-export function getPublicScrapers(): NewspaperScraper[] {
+export function getPublicScrapers(): SourceScraper[] {
 	return [
 		{ name: feedSources.nars, scrape: nars },
 		{ name: feedSources.ccourt, scrape: ccourt },
