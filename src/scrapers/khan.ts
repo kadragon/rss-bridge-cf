@@ -1,5 +1,6 @@
 import { newspaperSources } from "../feeds";
 import { cleanText, fetchWithRetry, parseDate } from "./base";
+import { toPlainSummary } from "./opinion";
 import type { NewspaperScraper, ScrapedArticle } from "./types";
 
 export class KhanScraper implements NewspaperScraper {
@@ -80,7 +81,7 @@ export class KhanScraper implements NewspaperScraper {
 
 		// Summary from <p class="desc">
 		const summaryMatch = html.match(/<p[^>]*class="desc"[^>]*>([\s\S]*?)<\/p>/);
-		const summary = summaryMatch ? cleanText(summaryMatch[1]).trim().slice(0, 200) : null;
+		const summary = toPlainSummary(summaryMatch?.[1]);
 
 		// Date from <p class="date">
 		const dateMatch = html.match(/<p[^>]*class="date"[^>]*>([\s\S]*?)<\/p>/);

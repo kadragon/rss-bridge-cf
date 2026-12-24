@@ -39,6 +39,13 @@ function titleKey(title: string): string {
 		.trim();
 }
 
+/** Older Google News rows kept the publisher name that Google News appends to headlines. */
+function unsuffixedTitleKey(title: string, newspaper: string): string {
+	const key = titleKey(title);
+	const suffix = ` - ${newspaper}`;
+	return key.endsWith(suffix) ? key.slice(0, -suffix.length) : key;
+}
+
 /**
  * Inserts articles whose title is not stored yet for the newspaper, for listings
  * that link the same article under another URL. Removed articles count as stored.
@@ -52,7 +59,9 @@ export async function insertUnstoredTitles(
 		.prepare("SELECT title FROM articles WHERE newspaper = ?")
 		.bind(newspaper)
 		.all<{ title: string }>();
-	const seen = new Set(results.map((row) => titleKey(row.title)));
+	const seen = new Set(
+		results.flatMap(({ title }) => [titleKey(title), unsuffixedTitleKey(title, newspaper)]),
+	);
 	const unstored = articles.filter(({ title }) => {
 		const key = titleKey(title);
 		if (seen.has(key)) return false;
@@ -177,15 +186,10 @@ async function removeFallbackCopies(db: D1Database, newspaper: string): Promise<
 	const published = new Set(
 		visible.filter((row) => !wrappedIds.has(row.id)).map((row) => titleKey(row.title)),
 	);
-	// Older rows kept the publisher name that Google News appends to headlines
-	const suffix = ` - ${newspaper}`;
-	const copies = wrapped.filter((row) => {
-		const key = titleKey(row.title);
-		return (
-			published.has(key) ||
-			(key.endsWith(suffix) && published.has(key.slice(0, -suffix.length).trim()))
-		);
-	});
+	const copies = wrapped.filter(
+		({ title }) =>
+			published.has(titleKey(title)) || published.has(unsuffixedTitleKey(title, newspaper)),
+	);
 	if (copies.length === 0) return 0;
 
 	const { meta } = await db
