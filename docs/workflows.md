@@ -19,8 +19,8 @@ Delegation checkpoints are **named steps** — not optional references.
 **Step 1: Scope check (delegation gate)**
 Before touching any file, check objective delegation triggers from `docs/delegation.md`:
 
-- First edit in this directory this session? → Explore agent (sonnet), blocking.
-- Change touches ≥3 directories? → Architecture analysis agent (opus), blocking.
+- Change touches ≥3 directories? → Architecture analysis agent, blocking.
+- Any migration file change? → Analysis agent, blocking.
 - If no trigger matches, proceed.
 
 **Step 2: Sprint Contract**
@@ -35,8 +35,7 @@ Done-when:
 ```
 
 **Step 3: Implement**
-For ≤2 files: orchestrator implements directly.
-For ≥3 files: delegate to Implementation agent with spec + conventions reference.
+The orchestrator implements directly.
 
 CF Workers invariants to check after every edit:
 
@@ -44,11 +43,8 @@ CF Workers invariants to check after every edit:
 - Dates use `toKstIso()` not `.toISOString()`
 - Any new DB queries go through `src/db/repository.ts`
 
-**Step 4: Post-implementation QA (always delegate)**
-Delegate to code-reviewer agent after every commit. Pass: list of modified files + `docs/conventions.md`. Generator-Evaluator separation — the implementer does not self-evaluate.
-
-**Step 5: Feature-complete evaluation**
-When backlog items are checked off, delegate to product evaluator with `docs/eval-criteria.md` and done-when criteria.
+**Step 4: Review**
+Get one independent review per pull request, covering the whole diff. The implementer does not self-evaluate.
 
 ## `draft` — Documentation
 

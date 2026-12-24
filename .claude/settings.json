@@ -6,7 +6,7 @@
 				"hooks": [
 					{
 						"type": "command",
-						"command": "npx biome check --write $CLAUDE_FILE_PATH 2>/dev/null || true"
+						"command": "f=$(jq -r '.tool_input.file_path // empty'); [ -z \"$f\" ] || npx biome check --write \"$f\" >/dev/null 2>&1 || true"
 					}
 				]
 			}
@@ -17,7 +17,7 @@
 				"hooks": [
 					{
 						"type": "command",
-						"command": "echo $CLAUDE_FILE_PATH | grep -qE '(bun\\.lock|wrangler\\.toml)$' && echo 'BLOCK: Protected file — wrangler.toml and lock files should not be edited by Claude' && exit 1 || exit 0"
+						"command": "jq -r '.tool_input.file_path // empty' | grep -qE '(bun\\.lock|wrangler\\.toml)$' && echo 'BLOCK: Protected file — wrangler.toml and lock files should not be edited by Claude' >&2 && exit 2 || exit 0"
 					}
 				]
 			}

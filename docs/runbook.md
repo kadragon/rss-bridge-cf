@@ -28,14 +28,15 @@ Run `bun run test` for the Vitest suite or `bun run test test/routes/feed.test.t
 
 ## Lint & Type Check
 
-| Command             | Purpose                         |
-| ------------------- | ------------------------------- |
-| `bun run lint`      | Biome lint check                |
-| `bun run lint:fix`  | Biome lint with auto-fix        |
-| `bun run format`    | Biome format                    |
-| `bun run typecheck` | TypeScript type check (Workers) |
+| Command                    | Purpose                         |
+| -------------------------- | ------------------------------- |
+| `bun run lint`             | Biome lint check                |
+| `bun run lint:fix`         | Biome lint with auto-fix        |
+| `bun run format`           | Biome format                    |
+| `bun run typecheck`        | TypeScript type check (Workers) |
+| `bun run check:boundaries` | D1 and KST boundary check       |
 
-Pre-commit hook (lefthook) runs `biome check --write` and `tsc --noEmit` automatically.
+Pre-commit hook (lefthook) runs `biome check --write`, `tsc --noEmit` and `check:boundaries` automatically.
 
 ## Database (D1)
 

@@ -21,6 +21,30 @@
 			}
 		}
 	},
+	"overrides": [
+		{
+			"includes": ["src/**"],
+			"linter": {
+				"rules": {
+					"correctness": {
+						"noNodejsModules": "error"
+					},
+					"style": {
+						"noRestrictedGlobals": {
+							"level": "error",
+							"options": {
+								"deniedGlobals": {
+									"Buffer": "Use TextEncoder or TextDecoder.",
+									"process": "Use the env bindings.",
+									"require": "Use ES module imports."
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	],
 	"javascript": {
 		"formatter": {
 			"quoteStyle": "double"
