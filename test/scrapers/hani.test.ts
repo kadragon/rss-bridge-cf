@@ -187,6 +187,20 @@ describe("HaniScraper", () => {
 			expect(articles[0].url).toBe("https://www.hani.co.kr/arti/opinion/editorial/55555.html");
 		});
 
+		it("splits the headline and prologue wrapped by one card link", () => {
+			const card = (id: number, prologue: string) => {
+				const link = `<a href="/arti/opinion/editorial/${id}.html" class="BaseArticleCard_link__Q3YFK">`;
+				return `<li class="ArticleList_item___OGQO"><article class=""><div class="BaseArticleCard_card__LPGKf"><div class="BaseArticleCard_content__tYkEA">${link}<div class="BaseArticleCard_title__TVFqt" style="font-size:16px">[사설] 제목 ${id}</div>${prologue}</a><div class="BaseArticleCard_subinfo__RMIlU"><div class="BaseArticleCard_date__4R8Ru">2026-12-24 18:36</div></div></div>${link}<div class="BaseThumbnail_wrap__pkRwr"><img alt="[사설] 제목 ${id}" src="https://img.hani.co.kr/${id}.webp"/></div></a></div></article></li>`;
+			};
+			const html = `<ul>${card(1, '<p class="BaseArticleCard_prologue__vToX3">본문 <b>첫</b> 문장</p>')}${card(2, "")}</ul>`;
+
+			const shared = { published_at: "2026-12-24T18:36:00+09:00" };
+			expect(scraper.parse(html)).toMatchObject([
+				{ ...shared, title: "[사설] 제목 1", summary: "본문 첫 문장" },
+				{ ...shared, title: "[사설] 제목 2", summary: null },
+			]);
+		});
+
 		it("reads anchor metadata only from the article's own list item", () => {
 			const link = (id: number) => `<a href="/arti/opinion/editorial/${id}.html">사설 ${id}</a>`;
 			const item = (id: number, meta: string) => `<li\n\tclass="item">${link(id)}${meta}</li>`;

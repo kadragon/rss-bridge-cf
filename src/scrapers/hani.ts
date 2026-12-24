@@ -141,8 +141,12 @@ export class HaniScraper implements NewspaperScraper {
 
 		while ((match = anchorPattern.exec(html)) !== null) {
 			const url = `${this.origin}${match[1]}`;
-			const titleHtml = match[2];
-			const title = cleanText(titleHtml).trim();
+			const linkHtml = match[2];
+			// A card link also wraps the prologue
+			const titleMatch = linkHtml.match(
+				/<(\w+)[^>]*\sclass="[^"]*(?<!sub)title[^"]*"[^>]*>([\s\S]*?)<\/\1>/i,
+			);
+			const title = cleanText(titleMatch?.[2] ?? "") || cleanText(linkHtml);
 
 			if (title) {
 				anchors.push({ url, title, listItem: this.enclosingListItem(html, match.index) });
@@ -185,9 +189,9 @@ export class HaniScraper implements NewspaperScraper {
 		imageUrl: string | null;
 	} {
 		const summaryMatch = listItem.match(
-			/<(?:p|span|div)[^>]*class="[^"]*(?:desc|summary|sub|lead|excerpt)[^"]*"[^>]*>([\s\S]*?)<\//,
+			/<(p|span|div)\s[^>]*class="[^"]*(?:prologue|desc|summary|sub(?!info)|lead|excerpt)[^"]*"[^>]*>([\s\S]*?)<\/\1>/,
 		);
-		const summary = summaryMatch ? cleanText(summaryMatch[1]).trim() : null;
+		const summary = toPlainSummary(summaryMatch?.[2]);
 
 		const dateMatch = listItem.match(/(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})[\s]*(\d{1,2}:\d{2})?/);
 		const publishedAt = parseDate(
@@ -199,6 +203,6 @@ export class HaniScraper implements NewspaperScraper {
 		const imgMatch = listItem.match(/<img[^>]*src="([^"]+)"/);
 		const imageUrl = imgMatch ? imgMatch[1] : null;
 
-		return { summary: summary || null, publishedAt, imageUrl };
+		return { summary, publishedAt, imageUrl };
 	}
 }
