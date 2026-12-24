@@ -1,0 +1,80 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { getPlatformProxy } from "wrangler";
+import { applyScrapeResults } from "../../src/db/repository";
+import { toKstIso } from "../../src/scrapers/base";
+import type { ScrapedArticle } from "../../src/scrapers/types";
+
+const HOUR = 3_600_000;
+const name = "한겨레";
+
+function article(id: string, ageHours = 1, newspaper = name): ScrapedArticle {
+	return {
+		newspaper,
+		title: id,
+		url: `https://example.org/${newspaper}/${id}`,
+		summary: null,
+		published_at: toKstIso(new Date(Date.now() - ageHours * HOUR)),
+		image_url: null,
+	};
+}
+
+describe("Scrape reconciliation", () => {
+	let platform: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
+	let db: D1Database;
+
+	async function removedTitles() {
+		const { results } = await db
+			.prepare("SELECT title FROM articles WHERE removed_at IS NOT NULL ORDER BY title")
+			.all<{ title: string }>();
+		return results.map((row) => row.title);
+	}
+
+	beforeAll(async () => {
+		platform = await getPlatformProxy<{ DB: D1Database }>({ persist: false });
+		db = platform.env.DB;
+		for (const file of readdirSync("migrations").sort()) {
+			for (const sql of readFileSync(`migrations/${file}`, "utf8").split(";")) {
+				if (sql.trim()) await db.prepare(sql).run();
+			}
+		}
+	});
+
+	afterAll(() => platform.dispose());
+
+	beforeEach(async () => {
+		await db.prepare("DELETE FROM articles").run();
+	});
+
+	it("marks only recent articles of the same newspaper that left the listing", async () => {
+		const kept = article("kept");
+		await applyScrapeResults(db, name, [kept, article("gone", 23), article("aged", 25)]);
+		await applyScrapeResults(db, "경향신문", [article("other", 1, "경향신문")]);
+
+		const result = await applyScrapeResults(db, name, [kept]);
+
+		expect(result).toEqual({ inserted: 0, removed: 1, restored: 0 });
+		expect(await removedTitles()).toEqual(["gone"]);
+	});
+
+	it("restores an article that returns to the listing", async () => {
+		const kept = article("kept");
+		const back = article("back");
+		await applyScrapeResults(db, name, [kept, back]);
+		await applyScrapeResults(db, name, [kept]);
+
+		const result = await applyScrapeResults(db, name, [kept, back]);
+
+		expect(result).toEqual({ inserted: 0, removed: 0, restored: 1 });
+		expect(await removedTitles()).toEqual([]);
+	});
+
+	it("keeps stored articles when the listing is empty", async () => {
+		await applyScrapeResults(db, name, [article("kept")]);
+
+		const result = await applyScrapeResults(db, name, []);
+
+		expect(result).toEqual({ inserted: 0, removed: 0, restored: 0 });
+		expect(await removedTitles()).toEqual([]);
+	});
+});
