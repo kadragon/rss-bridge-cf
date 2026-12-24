@@ -141,12 +141,12 @@ export class HaniScraper implements NewspaperScraper {
 
 		while ((match = anchorPattern.exec(html)) !== null) {
 			const url = `${this.origin}${match[1]}`;
-			const linkHtml = match[2];
 			// A card link also wraps the prologue
-			const titleMatch = linkHtml.match(
-				/<(\w+)[^>]*\sclass="[^"]*(?<!sub)title[^"]*"[^>]*>([\s\S]*?)<\/\1>/i,
+			const titleHtml = match[2].replace(
+				/<p\s[^>]*class="[^"]*prologue[^"]*"[^>]*>[\s\S]*?<\/p>/gi,
+				"",
 			);
-			const title = cleanText(titleMatch?.[2] ?? "") || cleanText(linkHtml);
+			const title = cleanText(titleHtml);
 
 			if (title) {
 				anchors.push({ url, title, listItem: this.enclosingListItem(html, match.index) });
