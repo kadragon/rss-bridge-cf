@@ -184,6 +184,8 @@ describe("ChosunScraper", () => {
 				<item><title>A &amp;amp; B &#39;제목&#39;</title><link>https://www.chosun.com/opinion/editorial/2026/03/14/B/</link><pubDate>Fri, 13 Mar 2026 16:00:00 GMT</pubDate></item>
 				<item><title>경제 기사</title><link>https://news.google.com/rss/articles/C</link></item>
 				<item><title>[사설] 링크 없음</title></item>
+				<item><title>사설 구급차 교차로 신호위반 사고… 이송 환자 숨져 - 조선일보</title><link>https://news.google.com/rss/articles/D</link></item>
+				<item><title>오세훈 복귀에 장동혁 체제 겨냥한 내년 2월 거사설 - 조선일보</title><link>https://news.google.com/rss/articles/E</link></item>
 			</channel></rss>`;
 			vi.stubGlobal(
 				"fetch",
