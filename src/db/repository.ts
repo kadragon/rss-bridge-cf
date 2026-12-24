@@ -12,7 +12,9 @@ export async function insertArticles(db: D1Database, articles: ScrapedArticle[])
 	const statement = db.prepare(
 		`INSERT INTO articles (newspaper, title, url, summary, published_at, image_url)
 		 VALUES (?, ?, ?, ?, ?, ?)
-		 ON CONFLICT(url) DO UPDATE SET summary = excluded.summary WHERE articles.summary IS NULL AND excluded.summary IS NOT NULL`,
+		 ON CONFLICT(url) DO UPDATE SET summary = excluded.summary
+		 WHERE excluded.summary IS NOT NULL
+		   AND (articles.summary IS NULL OR (articles.summary = '' AND excluded.summary <> ''))`,
 	);
 
 	const batch = articles.map((article) =>
@@ -80,6 +82,10 @@ export async function insertUnstoredTitles(
 	return insertArticles(db, unstored);
 }
 
+/**
+ * Maps each stored URL to whether its summary was fetched. An empty summary counts as
+ * missing, except for Damoang, which stores one for a post that holds only images.
+ */
 export async function storedSummaries(
 	db: D1Database,
 	newspaper: string,
@@ -87,11 +93,12 @@ export async function storedSummaries(
 ): Promise<Map<string, boolean>> {
 	const { results } = await db
 		.prepare(
-			`SELECT url, summary IS NOT NULL AS fetched FROM articles
+			`SELECT url, summary IS NOT NULL AND (summary <> '' OR newspaper = ?) AS fetched
+			 FROM articles
 			 WHERE newspaper = ?
 			 AND url IN (SELECT value FROM json_each(?))`,
 		)
-		.bind(newspaper, JSON.stringify(urls))
+		.bind(feedSources.damoang, newspaper, JSON.stringify(urls))
 		.all<{ url: string; fetched: number }>();
 	return new Map(results.map((row) => [row.url, Boolean(row.fetched)]));
 }

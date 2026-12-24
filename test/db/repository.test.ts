@@ -7,6 +7,7 @@ import {
 	insertUnstoredTitles,
 	storedSummaries,
 } from "../../src/db/repository";
+import { feedSources } from "../../src/feeds";
 import { toKstIso } from "../../src/scrapers/base";
 import type { ScrapedArticle } from "../../src/scrapers/types";
 
@@ -96,6 +97,28 @@ describe("Scrape reconciliation", () => {
 				[known.url, true],
 				[fresh.url, false],
 			]),
+		);
+	});
+
+	it("repairs a newspaper summary stored as an empty string", async () => {
+		const empty = { ...article("empty"), summary: "" };
+		await insertArticles(db, [empty]);
+		expect(await storedSummaries(db, name, [empty.url])).toEqual(new Map([[empty.url, false]]));
+
+		await insertArticles(db, [{ ...empty, summary: "요약" }]);
+		await insertArticles(db, [{ ...empty, summary: "다른 요약" }]);
+
+		const row = await db.prepare("SELECT summary FROM articles").first<{ summary: string }>();
+		expect(row?.summary).toBe("요약");
+	});
+
+	it("keeps the empty text of an image-only Damoang post as fetched", async () => {
+		const post = article("image", 1, feedSources.damoang);
+		await insertArticles(db, [post]);
+		await insertArticles(db, [{ ...post, summary: "" }]);
+
+		expect(await storedSummaries(db, feedSources.damoang, [post.url])).toEqual(
+			new Map([[post.url, true]]),
 		);
 	});
 
