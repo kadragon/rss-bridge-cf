@@ -155,8 +155,50 @@ async function markRemovedArticles(
 	};
 }
 
-// Not atomic: insertArticles commits before markRemovedArticles runs.
-// If markRemovedArticles throws, inserted rows remain until the next cron tick.
+/** Marks Google News copies of any age as removed once the publisher's own row is in the feed. */
+async function removeFallbackCopies(db: D1Database, newspaper: string): Promise<number> {
+	// "0" follows "/", so the range is the URL prefix. The unary plus keeps SQLite on the
+	// URL index, so newspapers without copies do not read their whole history every hour.
+	const { results: wrapped } = await db
+		.prepare(
+			`SELECT id, title FROM articles
+			 WHERE url >= 'https://news.google.com/' AND url < 'https://news.google.com0'
+			   AND +newspaper = ? AND removed_at IS NULL`,
+		)
+		.bind(newspaper)
+		.all<{ id: number; title: string }>();
+	if (wrapped.length === 0) return 0;
+
+	const { results: visible } = await db
+		.prepare("SELECT id, title FROM articles WHERE newspaper = ? AND removed_at IS NULL")
+		.bind(newspaper)
+		.all<{ id: number; title: string }>();
+	const wrappedIds = new Set(wrapped.map((row) => row.id));
+	const published = new Set(
+		visible.filter((row) => !wrappedIds.has(row.id)).map((row) => titleKey(row.title)),
+	);
+	// Older rows kept the publisher name that Google News appends to headlines
+	const suffix = ` - ${newspaper}`;
+	const copies = wrapped.filter((row) => {
+		const key = titleKey(row.title);
+		return (
+			published.has(key) ||
+			(key.endsWith(suffix) && published.has(key.slice(0, -suffix.length).trim()))
+		);
+	});
+	if (copies.length === 0) return 0;
+
+	const { meta } = await db
+		.prepare(
+			"UPDATE articles SET removed_at = ? WHERE id IN (SELECT value FROM json_each(?)) AND removed_at IS NULL",
+		)
+		.bind(toKstIso(new Date()), JSON.stringify(copies.map((row) => row.id)))
+		.run();
+	return meta.changes ?? 0;
+}
+
+// Not atomic: insertArticles commits before the removal steps run.
+// If one of them throws, inserted rows remain until the next cron tick.
 export async function applyScrapeResults(
 	db: D1Database,
 	newspaper: string,
@@ -165,5 +207,6 @@ export async function applyScrapeResults(
 	const inserted = await insertArticles(db, articles);
 	const activeUrls = articles.map((a) => a.url);
 	const { removed, restored } = await markRemovedArticles(db, newspaper, activeUrls);
-	return { inserted, removed, restored };
+	const copies = articles.length > 0 ? await removeFallbackCopies(db, newspaper) : 0;
+	return { inserted, removed: removed + copies, restored };
 }

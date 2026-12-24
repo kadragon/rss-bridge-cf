@@ -67,4 +67,12 @@ describe("DongaScraper", () => {
 		const articles = scraper.parse("<rss><channel></channel></rss>");
 		expect(articles).toHaveLength(0);
 	});
+
+	it.each([
+		'<img src="https://example.org/a.jpg">',
+		'<p>&nbsp;<img src="https://example.org/a.jpg"></p>',
+	])("treats the markup-only description %j as a missing summary", (description) => {
+		const xml = `<item><title>[사설] 제목</title><link>https://www.donga.com/1</link><description><![CDATA[${description}]]></description></item>`;
+		expect(scraper.parse(xml)[0].summary).toBeNull();
+	});
 });

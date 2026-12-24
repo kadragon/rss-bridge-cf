@@ -1,6 +1,7 @@
 import { newspaperSources } from "../feeds";
 import { parseRssItems, type RssItem } from "../parsers/rss";
-import { fetchWithRetry, parseDate, stripHtmlTags } from "./base";
+import { fetchWithRetry, parseDate } from "./base";
+import { toPlainSummary } from "./opinion";
 import type { NewspaperScraper, ScrapedArticle } from "./types";
 
 export class DongaScraper implements NewspaperScraper {
@@ -33,7 +34,7 @@ export class DongaScraper implements NewspaperScraper {
 			newspaper: this.name,
 			title: cleanTitle || title,
 			url: link,
-			summary: description ? stripHtmlTags(description).trim().slice(0, 200) : null,
+			summary: toPlainSummary(description ?? undefined),
 			published_at: parseDate(pubDate),
 			image_url: null,
 		};

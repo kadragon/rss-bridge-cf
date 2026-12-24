@@ -134,7 +134,7 @@ export class HaniScraper implements NewspaperScraper {
 	}
 
 	private parseFromAnchors(html: string): ScrapedArticle[] {
-		const articles: ScrapedArticle[] = [];
+		const anchors: { url: string; title: string; listItem: string }[] = [];
 		const anchorPattern =
 			/<a[^>]*href="(\/arti\/opinion\/editorial\/\d+\.html)"[^>]*>([\s\S]*?)<\/a>/gi;
 		let match: RegExpExecArray | null;
@@ -144,50 +144,59 @@ export class HaniScraper implements NewspaperScraper {
 			const titleHtml = match[2];
 			const title = cleanText(titleHtml).trim();
 
-			if (title && !articles.some((a) => a.url === url)) {
-				const context = this.extractContext(html, match.index);
-
-				articles.push({
-					newspaper: this.name,
-					title,
-					url,
-					summary: context.summary,
-					published_at: context.publishedAt,
-					image_url: context.imageUrl,
-				});
+			if (title) {
+				anchors.push({ url, title, listItem: this.enclosingListItem(html, match.index) });
 			}
+		}
+
+		const articles: ScrapedArticle[] = [];
+		// An article can also be linked outside the list, where it has no metadata
+		for (const { url, title, listItem } of [
+			...anchors.filter((anchor) => anchor.listItem),
+			...anchors.filter((anchor) => !anchor.listItem),
+		]) {
+			if (articles.some((a) => a.url === url)) continue;
+			const context = this.extractContext(listItem);
+
+			articles.push({
+				newspaper: this.name,
+				title,
+				url,
+				summary: context.summary,
+				published_at: context.publishedAt,
+				image_url: context.imageUrl,
+			});
 		}
 
 		return articles;
 	}
 
-	private extractContext(
-		html: string,
-		position: number,
-	): {
+	/** Returns the `<li>` around a position, or an empty string outside a list. */
+	private enclosingListItem(html: string, position: number): string {
+		const tag = [...html.slice(0, position).matchAll(/<(\/?)li[\s>]/gi)].at(-1);
+		if (!tag || tag[1]) return "";
+		const length = html.slice(position).search(/<\/?li[\s>]/i);
+		return html.slice(tag.index, length < 0 ? undefined : position + length);
+	}
+
+	private extractContext(listItem: string): {
 		summary: string | null;
 		publishedAt: string;
 		imageUrl: string | null;
 	} {
-		const start = Math.max(0, position - 1000);
-		const end = Math.min(html.length, position + 2000);
-		const surrounding = html.substring(start, end);
-
-		const summaryMatch = surrounding.match(
+		const summaryMatch = listItem.match(
 			/<(?:p|span|div)[^>]*class="[^"]*(?:desc|summary|sub|lead|excerpt)[^"]*"[^>]*>([\s\S]*?)<\//,
 		);
 		const summary = summaryMatch ? cleanText(summaryMatch[1]).trim() : null;
 
-		const dateMatch = surrounding.match(
-			/(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})[\s]*(\d{1,2}:\d{2})?/,
-		);
+		const dateMatch = listItem.match(/(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})[\s]*(\d{1,2}:\d{2})?/);
 		const publishedAt = parseDate(
 			dateMatch
 				? `${dateMatch[1]}-${dateMatch[2]}-${dateMatch[3]}T${dateMatch[4] ?? "00:00"}:00`
 				: undefined,
 		);
 
-		const imgMatch = surrounding.match(/<img[^>]*src="([^"]+)"/);
+		const imgMatch = listItem.match(/<img[^>]*src="([^"]+)"/);
 		const imageUrl = imgMatch ? imgMatch[1] : null;
 
 		return { summary: summary || null, publishedAt, imageUrl };
