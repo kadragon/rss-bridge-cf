@@ -23,7 +23,7 @@ async function collectNewspaper(db: D1Database, scraper: NewspaperScraper) {
 				scraper.name,
 				missing.map((item) => item.url),
 			);
-			await fillOpinionPreviews(missing, stored);
+			await fillOpinionPreviews(scraper.origin, missing, stored);
 		} catch (error) {
 			console.warn(`[CRON] Skipping previews for ${scraper.name}`, error);
 		}

@@ -4,7 +4,7 @@ import type { NewspaperScraper, ScrapedArticle } from "./types";
 
 export class JoongangScraper implements NewspaperScraper {
 	readonly name = newspaperSources.joongang;
-	private readonly baseUrl = "https://www.joongang.co.kr";
+	readonly origin = "https://www.joongang.co.kr";
 	private readonly url = "https://www.joongang.co.kr/opinion/editorialcolumn";
 
 	async scrape(): Promise<ScrapedArticle[]> {
@@ -113,7 +113,7 @@ export class JoongangScraper implements NewspaperScraper {
 		if (rawUrl.startsWith("http")) {
 			return rawUrl;
 		}
-		return `${this.baseUrl}${rawUrl.startsWith("/") ? "" : "/"}${rawUrl}`;
+		return `${this.origin}${rawUrl.startsWith("/") ? "" : "/"}${rawUrl}`;
 	}
 
 	private extractSummary(html: string): string | null {
@@ -158,7 +158,7 @@ export class JoongangScraper implements NewspaperScraper {
 			if (src.startsWith("http")) {
 				return src;
 			}
-			return `${this.baseUrl}${src.startsWith("/") ? "" : "/"}${src}`;
+			return `${this.origin}${src.startsWith("/") ? "" : "/"}${src}`;
 		}
 
 		return null;

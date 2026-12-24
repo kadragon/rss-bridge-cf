@@ -75,22 +75,21 @@ export async function getAllArticlesForFeed(
 
 /**
  * Marks articles as removed if they no longer appear in the scraper's active URL list.
- * Only checks articles published within the last `withinDays` days to avoid marking
+ * Only checks articles published within the last day to avoid marking
  * articles that have simply aged off the listing page.
  * Also clears removed_at for articles that have reappeared in the active list.
  */
-export async function markRemovedArticles(
+async function markRemovedArticles(
 	db: D1Database,
 	newspaper: string,
 	activeUrls: string[],
-	withinDays = 1,
 ): Promise<{ removed: number; restored: number }> {
 	if (activeUrls.length === 0) {
 		return { removed: 0, restored: 0 };
 	}
 
 	const now = toKstIso(new Date());
-	const cutoffDate = toKstIso(new Date(Date.now() - withinDays * 86_400_000));
+	const cutoffDate = toKstIso(new Date(Date.now() - 86_400_000));
 	const placeholders = activeUrls.map(() => "?").join(", ");
 
 	const removeResult = await db

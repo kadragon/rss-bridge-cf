@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ChosunScraper } from "../../src/scrapers/chosun";
 
 describe("ChosunScraper", () => {
@@ -159,6 +159,47 @@ describe("ChosunScraper", () => {
 			const articles = scraper.parse(html);
 			expect(articles).toHaveLength(1);
 			expect(articles[0].url).toContain("/opinion/editorial/");
+		});
+	});
+
+	describe("scrape", () => {
+		afterEach(() => {
+			vi.unstubAllGlobals();
+		});
+
+		it("reads editorials from Google News when the publisher listing is empty", async () => {
+			const xml = `<rss><channel><title>Google News</title>
+				<item><title><![CDATA[ [사설] 첫 제목 - 조선일보 ]]></title><link>https://news.google.com/rss/articles/A?oc=5</link><pubDate>Fri, 13 Mar 2026 15:00:00 GMT</pubDate></item>
+				<item><title>A &amp;amp; B &#39;제목&#39;</title><link>https://www.chosun.com/opinion/editorial/2026/03/14/B/</link><pubDate>Fri, 13 Mar 2026 16:00:00 GMT</pubDate></item>
+				<item><title>경제 기사</title><link>https://news.google.com/rss/articles/C</link></item>
+				<item><title>[사설] 링크 없음</title></item>
+			</channel></rss>`;
+			vi.stubGlobal(
+				"fetch",
+				vi.fn(async (url: string) => {
+					if (url.includes("/pf/api/")) return Response.json({});
+					return new Response(url.startsWith("https://news.google.com/") ? xml : "<html></html>");
+				}),
+			);
+
+			expect(await scraper.scrape()).toEqual([
+				{
+					newspaper: "조선일보",
+					title: "첫 제목 - 조선일보",
+					url: "https://news.google.com/rss/articles/A?oc=5",
+					summary: null,
+					published_at: "2026-03-14T00:00:00+09:00",
+					image_url: null,
+				},
+				{
+					newspaper: "조선일보",
+					title: "A &amp; B '제목'",
+					url: "https://www.chosun.com/opinion/editorial/2026/03/14/B/",
+					summary: null,
+					published_at: "2026-03-14T01:00:00+09:00",
+					image_url: null,
+				},
+			]);
 		});
 	});
 });

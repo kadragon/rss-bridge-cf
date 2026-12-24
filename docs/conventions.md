@@ -77,7 +77,7 @@ One logical change per commit. All checks green before committing.
 
 ## Adding a Newspaper
 
-1. Implement `NewspaperScraper` in `src/scrapers/{paper}.ts`.
+1. Implement `NewspaperScraper` in `src/scrapers/{paper}.ts`. Set `origin` to the origin of its article pages, which may differ from the feed host. Previews are fetched only from there.
 2. Register the scraper in `src/scrapers/index.ts`.
 3. Map its feed key to the stored newspaper name in `src/feeds.ts`.
 4. Add listing fixtures and tests in `test/scrapers/{paper}.test.ts` and verify the subscription.

@@ -17,8 +17,8 @@ interface NextDataArticle {
 
 export class HaniScraper implements NewspaperScraper {
 	readonly name = newspaperSources.hani;
+	readonly origin = "https://www.hani.co.kr";
 	private readonly url = "https://www.hani.co.kr/arti/opinion/editorial";
-	private readonly baseUrl = "https://www.hani.co.kr";
 
 	async scrape(): Promise<ScrapedArticle[]> {
 		const response = await fetchWithRetry(this.url);
@@ -109,9 +109,9 @@ export class HaniScraper implements NewspaperScraper {
 		const rawUrl = item.url ?? item.article_url;
 		let url: string;
 		if (rawUrl) {
-			url = rawUrl.startsWith("http") ? rawUrl : `${this.baseUrl}${rawUrl}`;
+			url = rawUrl.startsWith("http") ? rawUrl : `${this.origin}${rawUrl}`;
 		} else if (item.id) {
-			url = `${this.baseUrl}/arti/opinion/editorial/${item.id}.html`;
+			url = `${this.origin}/arti/opinion/editorial/${item.id}.html`;
 		} else {
 			return null;
 		}
@@ -140,7 +140,7 @@ export class HaniScraper implements NewspaperScraper {
 		let match: RegExpExecArray | null;
 
 		while ((match = anchorPattern.exec(html)) !== null) {
-			const url = `${this.baseUrl}${match[1]}`;
+			const url = `${this.origin}${match[1]}`;
 			const titleHtml = match[2];
 			const title = cleanText(titleHtml).trim();
 

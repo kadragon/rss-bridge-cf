@@ -1,5 +1,6 @@
 import { newspaperSources } from "../feeds";
-import { cleanText, decodeEntities, fetchWithRetry, parseDate } from "./base";
+import { parseRssItems } from "../parsers/rss";
+import { cleanText, fetchWithRetry, parseDate } from "./base";
 import type { NewspaperScraper, ScrapedArticle } from "./types";
 
 const CHOSUN_BASE = "https://www.chosun.com";
@@ -38,6 +39,7 @@ interface ArcApiResponse {
 
 export class ChosunScraper implements NewspaperScraper {
 	readonly name = newspaperSources.chosun;
+	readonly origin = CHOSUN_BASE;
 
 	async scrape(): Promise<ScrapedArticle[]> {
 		// Strategy 1: Fusion API
@@ -347,15 +349,8 @@ export class ChosunScraper implements NewspaperScraper {
 
 	private parseGoogleRss(xml: string): ScrapedArticle[] {
 		const articles: ScrapedArticle[] = [];
-		const itemPattern = /<item>([\s\S]*?)<\/item>/gi;
-		let match: RegExpExecArray | null;
 
-		while ((match = itemPattern.exec(xml)) !== null) {
-			const itemXml = match[1];
-			const title = this.extractTag(itemXml, "title");
-			const link = this.extractTag(itemXml, "link");
-			const pubDate = this.extractTag(itemXml, "pubDate");
-
+		for (const { title, link, pubDate } of parseRssItems(xml)) {
 			if (!title || !link) continue;
 
 			// Only include chosun.com editorial links
@@ -384,19 +379,6 @@ export class ChosunScraper implements NewspaperScraper {
 		}
 
 		return articles;
-	}
-
-	private extractTag(xml: string, tag: string): string | null {
-		const cdataPattern = new RegExp(
-			`<${tag}[^>]*>\\s*<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>\\s*</${tag}>`,
-			"i",
-		);
-		const cdataMatch = xml.match(cdataPattern);
-		if (cdataMatch) return cdataMatch[1].trim();
-
-		const simplePattern = new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, "i");
-		const simpleMatch = xml.match(simplePattern);
-		return simpleMatch ? decodeEntities(simpleMatch[1].trim()) : null;
 	}
 
 	private cleanTitle(title: string): string {
