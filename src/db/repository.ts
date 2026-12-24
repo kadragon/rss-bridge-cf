@@ -118,7 +118,8 @@ async function markRemovedArticles(
 
 	const now = toKstIso(new Date());
 	const cutoffDate = toKstIso(new Date(Date.now() - 86_400_000));
-	const placeholders = activeUrls.map(() => "?").join(", ");
+	// One bound value for the whole listing: D1 allows 100 bound parameters per query
+	const activeUrlsJson = JSON.stringify(activeUrls);
 
 	const removeResult = await db
 		.prepare(
@@ -126,10 +127,10 @@ async function markRemovedArticles(
 			 SET removed_at = ?
 			 WHERE newspaper = ?
 			   AND published_at >= ?
-			   AND url NOT IN (${placeholders})
+			   AND url NOT IN (SELECT value FROM json_each(?))
 			   AND removed_at IS NULL`,
 		)
-		.bind(now, newspaper, cutoffDate, ...activeUrls)
+		.bind(now, newspaper, cutoffDate, activeUrlsJson)
 		.run();
 
 	const restoreResult = await db
@@ -137,10 +138,10 @@ async function markRemovedArticles(
 			`UPDATE articles
 			 SET removed_at = NULL
 			 WHERE newspaper = ?
-			   AND url IN (${placeholders})
+			   AND url IN (SELECT value FROM json_each(?))
 			   AND removed_at IS NOT NULL`,
 		)
-		.bind(newspaper, ...activeUrls)
+		.bind(newspaper, activeUrlsJson)
 		.run();
 
 	return {

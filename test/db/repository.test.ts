@@ -78,6 +78,19 @@ describe("Scrape reconciliation", () => {
 		expect(await removedTitles()).toEqual([]);
 	});
 
+	it("reconciles a listing above the D1 bound-parameter limit", async () => {
+		const listing = Array.from({ length: 120 }, (_, index) => article(`listed-${index}`));
+		const back = listing[119];
+		await applyScrapeResults(db, name, [back, article("gone")]);
+		await applyScrapeResults(db, name, [article("gone")]);
+		expect(await removedTitles()).toEqual([back.title]);
+
+		const result = await applyScrapeResults(db, name, listing);
+
+		expect(result).toEqual({ inserted: 119, removed: 1, restored: 1 });
+		expect(await removedTitles()).toEqual(["gone"]);
+	});
+
 	it("adds only unstored titles from a fallback listing and keeps stored articles", async () => {
 		const stored = { ...article("stored"), title: "“계엄 반대” 성명, 왜" };
 		const removed = article("removed");
