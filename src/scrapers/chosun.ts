@@ -10,7 +10,8 @@ const API_URL = `${CHOSUN_BASE}/pf/api/v3/content/fetch/story-feed?query=${encod
 		excludeContentTypes: "gallery, video",
 		expandRelated: true,
 		includeContentTypes: "story",
-		includeSections: EDITORIAL_PATH,
+		// The API answers with no articles when the section ends in a slash
+		includeSections: "/opinion/editorial",
 		size: 20,
 	}),
 )}`;

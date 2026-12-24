@@ -205,6 +205,31 @@ describe("ChosunScraper", () => {
 			]);
 		});
 
+		it("asks the story feed for the editorial section without a trailing slash", async () => {
+			const fetch = vi.fn(async (_url: string) =>
+				Response.json({
+					content_elements: [
+						{ headlines: { basic: "사설" }, canonical_url: "/opinion/editorial/2026/12/25/A/" },
+					],
+				}),
+			);
+			vi.stubGlobal("fetch", fetch);
+
+			expect(await scraper.scrape()).toHaveLength(1);
+			expect(fetch).toHaveBeenCalledOnce();
+			const url = new URL(fetch.mock.calls[0][0]);
+			expect(url.origin + url.pathname).toBe(
+				"https://www.chosun.com/pf/api/v3/content/fetch/story-feed",
+			);
+			expect(JSON.parse(url.searchParams.get("query") ?? "")).toEqual({
+				excludeContentTypes: "gallery, video",
+				expandRelated: true,
+				includeContentTypes: "story",
+				includeSections: "/opinion/editorial",
+				size: 20,
+			});
+		});
+
 		it("logs every failed listing and rejects when none has editorials", async () => {
 			vi.useFakeTimers();
 			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
