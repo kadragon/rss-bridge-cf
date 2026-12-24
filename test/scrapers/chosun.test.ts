@@ -164,7 +164,9 @@ describe("ChosunScraper", () => {
 
 	describe("scrape", () => {
 		afterEach(() => {
+			vi.useRealTimers();
 			vi.unstubAllGlobals();
+			vi.restoreAllMocks();
 		});
 
 		it("reads editorials from Google News only through the fallback listing", async () => {
@@ -200,6 +202,28 @@ describe("ChosunScraper", () => {
 					published_at: "2026-03-14T01:00:00+09:00",
 					image_url: null,
 				},
+			]);
+		});
+
+		it("logs every failed listing and rejects when none has editorials", async () => {
+			vi.useFakeTimers();
+			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+			vi.stubGlobal(
+				"fetch",
+				vi.fn(async () => new Response("", { status: 403 })),
+			);
+
+			const publisher = expect(scraper.scrape()).rejects.toThrow("No editorials");
+			await vi.runAllTimersAsync();
+			await publisher;
+			const fallback = expect(scraper.scrapeFallback()).rejects.toThrow("Google News");
+			await vi.runAllTimersAsync();
+			await fallback;
+
+			expect(warn.mock.calls.map(([message]) => message)).toEqual([
+				"[CRON] 조선일보: API failed",
+				"[CRON] 조선일보: editorial page failed",
+				"[CRON] 조선일보: Google News failed",
 			]);
 		});
 	});

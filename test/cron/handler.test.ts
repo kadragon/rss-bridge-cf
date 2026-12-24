@@ -195,9 +195,11 @@ describe("Hourly feed collection", () => {
 			{ name: "한겨레", origin: "https://www.hani.co.kr", scrape: async () => [] },
 		]);
 		vi.spyOn(DamoangScraper.prototype, "scrape").mockRejectedValue(new Error("unavailable"));
+		const log = vi.spyOn(console, "error").mockImplementation(() => {});
 		const result = await handleCron(db);
 		expect(result.totalInserted).toBe(2);
 		expect(result.results[1]).toMatchObject({ newspaper: "다모앙 뉴스", error: "unavailable" });
+		expect(log).toHaveBeenCalledExactlyOnceWith("[CRON] 다모앙 뉴스: error - unavailable");
 		expect(insertArticles).not.toHaveBeenCalled();
 	});
 

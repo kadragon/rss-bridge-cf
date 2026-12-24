@@ -42,41 +42,49 @@ export class ChosunScraper implements NewspaperScraper {
 	readonly origin = CHOSUN_BASE;
 
 	async scrape(): Promise<ScrapedArticle[]> {
-		// Strategy 1: Fusion API
-		try {
-			const apiResponse = await fetchWithRetry(API_URL, {
+		const apiArticles = await this.tryListing("API", async () => {
+			const response = await fetchWithRetry(API_URL, {
 				headers: { Accept: "application/json" },
 			});
-			const json = await apiResponse.json();
-			const articles = this.parseApi(json);
-			if (articles.length > 0) {
-				return articles;
-			}
-		} catch {
-			// API failed, try HTML fallback
-		}
+			return this.parseApi(await response.json());
+		});
+		if (apiArticles.length > 0) return apiArticles;
 
-		// Strategy 2: HTML page with embedded JSON or links
-		try {
-			const pageResponse = await fetchWithRetry(EDITORIAL_PAGE_URL);
-			const html = await pageResponse.text();
-			const articles = this.parse(html);
-			if (articles.length > 0) {
-				return articles;
-			}
-		} catch {
-			// Both publisher listings failed
-		}
+		// HTML page with embedded JSON or links
+		const pageArticles = await this.tryListing("editorial page", async () => {
+			const response = await fetchWithRetry(EDITORIAL_PAGE_URL);
+			return this.parse(await response.text());
+		});
+		if (pageArticles.length > 0) return pageArticles;
 
 		throw new Error("No editorials in the publisher listings");
 	}
 
 	/** Google News search, whose links are wrapper URLs instead of publisher URLs. */
 	async scrapeFallback(): Promise<ScrapedArticle[]> {
-		const rssResponse = await fetchWithRetry(GOOGLE_NEWS_RSS_URL, {
-			headers: { Accept: "application/rss+xml, application/xml, text/xml" },
+		const articles = await this.tryListing("Google News", async () => {
+			const response = await fetchWithRetry(GOOGLE_NEWS_RSS_URL, {
+				headers: { Accept: "application/rss+xml, application/xml, text/xml" },
+			});
+			return this.parseGoogleRss(await response.text());
 		});
-		return this.parseGoogleRss(await rssResponse.text());
+		if (articles.length > 0) return articles;
+
+		throw new Error("No editorials in the publisher listings or Google News");
+	}
+
+	private async tryListing(
+		label: string,
+		read: () => Promise<ScrapedArticle[]>,
+	): Promise<ScrapedArticle[]> {
+		try {
+			const articles = await read();
+			if (articles.length === 0) console.warn(`[CRON] ${this.name}: ${label} listed no editorials`);
+			return articles;
+		} catch (error) {
+			console.warn(`[CRON] ${this.name}: ${label} failed`, error);
+			return [];
+		}
 	}
 
 	parseApi(json: unknown): ScrapedArticle[] {

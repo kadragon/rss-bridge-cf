@@ -96,7 +96,7 @@ export async function handleCron(db: D1Database) {
 			const message =
 				result.reason instanceof Error ? result.reason.message : String(result.reason);
 			results.push({ newspaper, inserted: 0, removed: 0, restored: 0, error: message });
-			console.error(`[CRON] error - ${message}`);
+			console.error(`[CRON] ${newspaper}: error - ${message}`);
 		}
 	}
 
