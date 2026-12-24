@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handleCron } from "../../src/cron/handler";
-import { applyScrapeResults, insertArticles, storedSummaries } from "../../src/db/repository";
+import {
+	applyScrapeResults,
+	insertArticles,
+	insertUnstoredTitles,
+	storedSummaries,
+} from "../../src/db/repository";
 import { DamoangScraper } from "../../src/scrapers/damoang";
 import { getAllScrapers } from "../../src/scrapers/index";
 import { getPublicScrapers } from "../../src/scrapers/public";
@@ -10,6 +15,7 @@ vi.mock("../../src/scrapers/public", () => ({ getPublicScrapers: vi.fn() }));
 vi.mock("../../src/db/repository", () => ({
 	applyScrapeResults: vi.fn().mockResolvedValue({ inserted: 2, removed: 0, restored: 0 }),
 	insertArticles: vi.fn().mockResolvedValue(1),
+	insertUnstoredTitles: vi.fn().mockResolvedValue(3),
 	storedSummaries: vi.fn().mockResolvedValue(new Map()),
 }));
 
@@ -213,6 +219,39 @@ describe("Hourly feed collection", () => {
 		expect(applyScrapeResults).not.toHaveBeenCalled();
 		expect(insertArticles).toHaveBeenCalledOnce();
 		expect(storedSummaries).not.toHaveBeenCalled();
+	});
+
+	it("only adds articles when a newspaper falls back to its secondary listing", async () => {
+		const article = {
+			newspaper: "조선일보",
+			title: "Title",
+			url: "https://news.google.com/rss/articles/A",
+			summary: null,
+			published_at: "2026-12-12T01:30:00+09:00",
+			image_url: null,
+		};
+		vi.spyOn(console, "warn").mockImplementation(() => {});
+		vi.mocked(getAllScrapers).mockReturnValue([
+			{
+				name: article.newspaper,
+				origin: "https://www.chosun.com",
+				scrape: vi.fn().mockRejectedValue(new Error("blocked")),
+				scrapeFallback: async () => [article],
+			},
+		]);
+		vi.spyOn(DamoangScraper.prototype, "scrape").mockResolvedValue({
+			articles: [],
+			fetchDetails: false,
+		});
+		const { results } = await handleCron(db);
+		expect(results[0]).toEqual({
+			newspaper: article.newspaper,
+			inserted: 3,
+			removed: 0,
+			restored: 0,
+		});
+		expect(insertUnstoredTitles).toHaveBeenCalledExactlyOnceWith(db, article.newspaper, [article]);
+		expect(applyScrapeResults).not.toHaveBeenCalled();
 	});
 
 	it("stores public sources independently without removal checks or previews", async () => {

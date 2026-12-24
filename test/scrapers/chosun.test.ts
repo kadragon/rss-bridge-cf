@@ -167,7 +167,7 @@ describe("ChosunScraper", () => {
 			vi.unstubAllGlobals();
 		});
 
-		it("reads editorials from Google News when the publisher listing is empty", async () => {
+		it("reads editorials from Google News only through the fallback listing", async () => {
 			const xml = `<rss><channel><title>Google News</title>
 				<item><title><![CDATA[ [사설] 첫 제목 - 조선일보 ]]></title><link>https://news.google.com/rss/articles/A?oc=5</link><pubDate>Fri, 13 Mar 2026 15:00:00 GMT</pubDate></item>
 				<item><title>A &amp;amp; B &#39;제목&#39;</title><link>https://www.chosun.com/opinion/editorial/2026/03/14/B/</link><pubDate>Fri, 13 Mar 2026 16:00:00 GMT</pubDate></item>
@@ -182,10 +182,11 @@ describe("ChosunScraper", () => {
 				}),
 			);
 
-			expect(await scraper.scrape()).toEqual([
+			await expect(scraper.scrape()).rejects.toThrow("No editorials");
+			expect(await scraper.scrapeFallback()).toEqual([
 				{
 					newspaper: "조선일보",
-					title: "첫 제목 - 조선일보",
+					title: "첫 제목",
 					url: "https://news.google.com/rss/articles/A?oc=5",
 					summary: null,
 					published_at: "2026-03-14T00:00:00+09:00",

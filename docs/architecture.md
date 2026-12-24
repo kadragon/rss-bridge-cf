@@ -18,7 +18,7 @@ Unknown sources return 404. The renderer escapes XML, formats publication times 
 
 `src/cron/handler.ts` runs the collectors independently with `Promise.allSettled`. A failure at one source leaves other results available.
 
-- `src/scrapers/index.ts` registers newspaper scrapers. Each returns `ScrapedArticle[]` from the listing. RSS listings are read through `src/parsers/rss.ts`. The repository marks missing recent entries as removed and restores entries that reappear. An empty listing skips removal.
+- `src/scrapers/index.ts` registers newspaper scrapers. Each returns `ScrapedArticle[]` from the listing. RSS listings are read through `src/parsers/rss.ts`. The repository marks missing recent entries as removed and restores entries that reappear. An empty listing skips removal. When a scraper with a `scrapeFallback()` listing fails, that listing only adds articles whose title is not stored yet. It never marks or restores articles.
 - `src/scrapers/damoang.ts` uses `src/parsers/damoang.ts` to read public list and detail responses. It checks stored text before fetching up to 12 details with concurrency three. The official feed supplies titles and links when the listing is unavailable.
 - `src/db/repository.ts` owns all D1 queries. It binds parameters, deduplicates by article URL and fills missing summaries. Existing bookmark and content cache data remain in D1 without public routes.
 

@@ -29,6 +29,34 @@ export async function insertArticles(db: D1Database, articles: ScrapedArticle[])
 	return results.reduce((sum, r) => sum + (r.meta.changes ?? 0), 0);
 }
 
+/** Keeps letters and digits only, because aggregators change quotation marks and spacing. */
+function titleKey(title: string): string {
+	return title.normalize("NFKC").replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+/**
+ * Inserts articles whose title is not stored yet for the newspaper, for listings
+ * that link the same article under another URL. Removed articles count as stored.
+ */
+export async function insertUnstoredTitles(
+	db: D1Database,
+	newspaper: string,
+	articles: ScrapedArticle[],
+): Promise<number> {
+	const { results } = await db
+		.prepare("SELECT title FROM articles WHERE newspaper = ?")
+		.bind(newspaper)
+		.all<{ title: string }>();
+	const seen = new Set(results.map((row) => titleKey(row.title)));
+	const unstored = articles.filter(({ title }) => {
+		const key = titleKey(title);
+		if (seen.has(key)) return false;
+		seen.add(key);
+		return true;
+	});
+	return insertArticles(db, unstored);
+}
+
 export async function storedSummaries(
 	db: D1Database,
 	newspaper: string,

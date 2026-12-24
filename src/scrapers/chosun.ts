@@ -65,19 +65,18 @@ export class ChosunScraper implements NewspaperScraper {
 				return articles;
 			}
 		} catch {
-			// HTML fallback failed, try Google News RSS
+			// Both publisher listings failed
 		}
 
-		// Strategy 3: Google News RSS fallback
-		try {
-			const rssResponse = await fetchWithRetry(GOOGLE_NEWS_RSS_URL, {
-				headers: { Accept: "application/rss+xml, application/xml, text/xml" },
-			});
-			const xml = await rssResponse.text();
-			return this.parseGoogleRss(xml);
-		} catch {
-			return [];
-		}
+		throw new Error("No editorials in the publisher listings");
+	}
+
+	/** Google News search, whose links are wrapper URLs instead of publisher URLs. */
+	async scrapeFallback(): Promise<ScrapedArticle[]> {
+		const rssResponse = await fetchWithRetry(GOOGLE_NEWS_RSS_URL, {
+			headers: { Accept: "application/rss+xml, application/xml, text/xml" },
+		});
+		return this.parseGoogleRss(await rssResponse.text());
 	}
 
 	parseApi(json: unknown): ScrapedArticle[] {
@@ -369,7 +368,8 @@ export class ChosunScraper implements NewspaperScraper {
 
 			articles.push({
 				newspaper: this.name,
-				title: this.cleanTitle(title),
+				// Google News appends the publisher name to every headline
+				title: this.cleanTitle(title).replace(/\s+-\s+조선일보$/, ""),
 				url,
 				// RSS fallback has no preview text — degraded mode, null is acceptable
 				summary: null,

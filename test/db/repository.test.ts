@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { getPlatformProxy } from "wrangler";
-import { applyScrapeResults } from "../../src/db/repository";
+import { applyScrapeResults, insertUnstoredTitles } from "../../src/db/repository";
 import { toKstIso } from "../../src/scrapers/base";
 import type { ScrapedArticle } from "../../src/scrapers/types";
 
@@ -76,5 +76,28 @@ describe("Scrape reconciliation", () => {
 
 		expect(result).toEqual({ inserted: 0, removed: 0, restored: 0 });
 		expect(await removedTitles()).toEqual([]);
+	});
+
+	it("adds only unstored titles from a fallback listing and keeps stored articles", async () => {
+		const stored = { ...article("stored"), title: "“계엄 반대” 성명, 왜" };
+		const removed = article("removed");
+		await applyScrapeResults(db, name, [stored, removed]);
+		await applyScrapeResults(db, name, [stored]);
+		await applyScrapeResults(db, "경향신문", [article("fresh", 1, "경향신문")]);
+
+		const inserted = await insertUnstoredTitles(db, name, [
+			{ ...article("wrapped-1"), title: '"계엄 반대" 성명, 왜' },
+			{ ...article("wrapped-2"), title: "removed" },
+			{ ...article("wrapped-3"), title: "fresh" },
+			{ ...article("wrapped-4"), title: "fresh" },
+		]);
+
+		expect(inserted).toBe(1);
+		const { results } = await db
+			.prepare("SELECT url FROM articles WHERE newspaper = ? AND removed_at IS NULL ORDER BY url")
+			.bind(name)
+			.all<{ url: string }>();
+		expect(results.map((row) => row.url)).toEqual([stored.url, article("wrapped-3").url]);
+		expect(await removedTitles()).toEqual(["removed"]);
 	});
 });
