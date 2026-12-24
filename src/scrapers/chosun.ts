@@ -367,9 +367,9 @@ export class ChosunScraper implements NewspaperScraper {
 				/(https?:\/\/www\.chosun\.com\/opinion\/editorial\/[^\s&"<]+)/,
 			);
 			if (!chosunUrlMatch) {
-				// Google News wraps URLs; check the title for editorial indicators
-				const isSasul = title.includes("사설") || title.includes("[사설]");
-				if (!isSasul) continue;
+				// Google News wraps URLs, so only the title tells an editorial from news.
+				// 사설 also means "private" and ends words such as 거사설, so require the label.
+				if (!title.startsWith("[사설]")) continue;
 			}
 
 			const url = chosunUrlMatch ? chosunUrlMatch[1] : link;
