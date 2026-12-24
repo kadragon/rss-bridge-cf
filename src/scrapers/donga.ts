@@ -1,5 +1,6 @@
 import { newspaperSources } from "../feeds";
-import { decodeEntities, fetchWithRetry, parseDate, stripHtmlTags } from "./base";
+import { parseRssItems, type RssItem } from "../parsers/rss";
+import { fetchWithRetry, parseDate, stripHtmlTags } from "./base";
 import type { NewspaperScraper, ScrapedArticle } from "./types";
 
 export class DongaScraper implements NewspaperScraper {
@@ -15,27 +16,10 @@ export class DongaScraper implements NewspaperScraper {
 	}
 
 	parse(xml: string): ScrapedArticle[] {
-		const articles: ScrapedArticle[] = [];
-		const itemPattern = /<item>([\s\S]*?)<\/item>/gi;
-		let match: RegExpExecArray | null;
-
-		while ((match = itemPattern.exec(xml)) !== null) {
-			const itemXml = match[1];
-			const article = this.parseItem(itemXml);
-			if (article) {
-				articles.push(article);
-			}
-		}
-
-		return articles;
+		return parseRssItems(xml).flatMap((item) => this.parseItem(item) ?? []);
 	}
 
-	private parseItem(xml: string): ScrapedArticle | null {
-		const title = this.extractTag(xml, "title");
-		const link = this.extractTag(xml, "link");
-		const pubDate = this.extractTag(xml, "pubDate");
-		const description = this.extractTag(xml, "description");
-
+	private parseItem({ title, link, pubDate, description }: RssItem): ScrapedArticle | null {
 		if (!title || !link) return null;
 
 		const isSasul = title.includes("[사설]") || title.includes("사설");
@@ -52,18 +36,5 @@ export class DongaScraper implements NewspaperScraper {
 			published_at: parseDate(pubDate),
 			image_url: null,
 		};
-	}
-
-	private extractTag(xml: string, tag: string): string | null {
-		const cdataPattern = new RegExp(
-			`<${tag}[^>]*>\\s*<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>\\s*</${tag}>`,
-			"i",
-		);
-		const cdataMatch = xml.match(cdataPattern);
-		if (cdataMatch) return cdataMatch[1].trim();
-
-		const simplePattern = new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, "i");
-		const simpleMatch = xml.match(simplePattern);
-		return simpleMatch ? decodeEntities(simpleMatch[1].trim()) : null;
 	}
 }
