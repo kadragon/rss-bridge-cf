@@ -29,9 +29,14 @@ export async function insertArticles(db: D1Database, articles: ScrapedArticle[])
 	return results.reduce((sum, r) => sum + (r.meta.changes ?? 0), 0);
 }
 
-/** Keeps letters and digits only, because aggregators change quotation marks and spacing. */
+/** Folds only what Google News changes in a headline: quote style, whitespace and Unicode form. */
 function titleKey(title: string): string {
-	return title.normalize("NFKC").replace(/[^\p{L}\p{N}]/gu, "");
+	return title
+		.normalize("NFC")
+		.replace(/[“”„‟]/g, '"')
+		.replace(/[‘’‚‛]/g, "'")
+		.replace(/\s+/g, " ")
+		.trim();
 }
 
 /**

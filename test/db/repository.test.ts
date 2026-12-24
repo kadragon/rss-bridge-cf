@@ -91,6 +91,26 @@ describe("Scrape reconciliation", () => {
 		expect(await removedTitles()).toEqual(["gone"]);
 	});
 
+	it.each([
+		["경제성장률 15% 전망", 1],
+		["경제성장률 1.5 전망", 1],
+		["경제성장률  1.5%\u00a0전망", 0],
+		["경제성장률 1.5% 전망".normalize("NFD"), 0],
+	])("compares fallback title %j by its symbols", async (title, inserted) => {
+		await applyScrapeResults(db, name, [{ ...article("stored"), title: "경제성장률 1.5% 전망" }]);
+
+		expect(await insertUnstoredTitles(db, name, [{ ...article("wrapped"), title }])).toBe(inserted);
+	});
+
+	it("matches fallback titles whose curly quotes became straight", async () => {
+		await applyScrapeResults(db, name, [
+			{ ...article("stored"), title: "“계엄 반대” 성명, ‘판박이’" },
+		]);
+
+		const wrapped = { ...article("wrapped"), title: "\"계엄 반대\" 성명, '판박이'" };
+		expect(await insertUnstoredTitles(db, name, [wrapped])).toBe(0);
+	});
+
 	it("adds only unstored titles from a fallback listing and keeps stored articles", async () => {
 		const stored = { ...article("stored"), title: "“계엄 반대” 성명, 왜" };
 		const removed = article("removed");
