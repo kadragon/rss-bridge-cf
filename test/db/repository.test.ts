@@ -111,6 +111,13 @@ describe("Scrape reconciliation", () => {
 		expect(await insertUnstoredTitles(db, name, [wrapped])).toBe(0);
 	});
 
+	it("matches fallback titles stored with the newspaper suffix", async () => {
+		await applyScrapeResults(db, name, [{ ...article("stored"), title: `교육 개혁 - ${name}` }]);
+
+		const wrapped = { ...article("wrapped"), title: "교육 개혁" };
+		expect(await insertUnstoredTitles(db, name, [wrapped])).toBe(0);
+	});
+
 	it("adds only unstored titles from a fallback listing and keeps stored articles", async () => {
 		const stored = { ...article("stored"), title: "“계엄 반대” 성명, 왜" };
 		const removed = article("removed");
