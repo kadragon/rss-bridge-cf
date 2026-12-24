@@ -81,6 +81,14 @@ describe("decodeEntities", () => {
 	it("decodes numeric and hex entities", () => {
 		expect(decodeEntities("&#65;&#x42;")).toBe("AB");
 	});
+
+	it("decodes numeric entities above U+FFFF", () => {
+		expect(decodeEntities("&#128512;&#x1F600;")).toBe("😀😀");
+	});
+
+	it("replaces out-of-range numeric entities instead of throwing", () => {
+		expect(decodeEntities("a&#1114112;b&#x110000;c")).toBe("a\ufffdb\ufffdc");
+	});
 });
 
 describe("toKstIso", () => {
