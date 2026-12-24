@@ -1,7 +1,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { getPlatformProxy } from "wrangler";
-import { applyScrapeResults, insertUnstoredTitles } from "../../src/db/repository";
+import {
+	applyScrapeResults,
+	insertArticles,
+	insertUnstoredTitles,
+	storedSummaries,
+} from "../../src/db/repository";
 import { toKstIso } from "../../src/scrapers/base";
 import type { ScrapedArticle } from "../../src/scrapers/types";
 
@@ -76,6 +81,22 @@ describe("Scrape reconciliation", () => {
 
 		expect(result).toEqual({ inserted: 0, removed: 0, restored: 0 });
 		expect(await removedTitles()).toEqual([]);
+	});
+
+	it("counts new rows but not filled summaries as inserted", async () => {
+		const known = article("known");
+		const fresh = article("fresh");
+		expect(await insertArticles(db, [known])).toBe(1);
+
+		const listing = [{ ...known, summary: "요약" }, fresh, fresh];
+
+		expect(await insertArticles(db, listing)).toBe(1);
+		expect(await storedSummaries(db, name, [known.url, fresh.url])).toEqual(
+			new Map([
+				[known.url, true],
+				[fresh.url, false],
+			]),
+		);
 	});
 
 	it("reconciles a listing above the D1 bound-parameter limit", async () => {

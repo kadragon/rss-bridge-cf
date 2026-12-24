@@ -3,6 +3,7 @@ import { toKstIso } from "../scrapers/base";
 import type { ScrapedArticle } from "../scrapers/types";
 import type { Article } from "../types";
 
+/** Returns the number of new rows. Filling a missing summary is not counted. */
 export async function insertArticles(db: D1Database, articles: ScrapedArticle[]): Promise<number> {
 	if (articles.length === 0) {
 		return 0;
@@ -25,8 +26,16 @@ export async function insertArticles(db: D1Database, articles: ScrapedArticle[])
 		),
 	);
 
-	const results = await db.batch(batch);
-	return results.reduce((sum, r) => sum + (r.meta.changes ?? 0), 0);
+	const urls = [...new Set(articles.map((article) => article.url))];
+	const countStored = db
+		.prepare(
+			"SELECT COUNT(*) AS stored FROM articles WHERE url IN (SELECT value FROM json_each(?))",
+		)
+		.bind(JSON.stringify(urls));
+
+	// The batch runs in order in one transaction, so the count sees the rows before the inserts
+	const [counted] = await db.batch<{ stored: number }>([countStored, ...batch]);
+	return urls.length - counted.results[0].stored;
 }
 
 /** Folds only what Google News changes in a headline: quote style, whitespace and Unicode form. */
