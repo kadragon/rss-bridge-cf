@@ -186,5 +186,27 @@ describe("HaniScraper", () => {
 			expect(articles).toHaveLength(1);
 			expect(articles[0].url).toBe("https://www.hani.co.kr/arti/opinion/editorial/55555.html");
 		});
+
+		it("reads anchor metadata only from the article's own list item", () => {
+			const link = (id: number) => `<a href="/arti/opinion/editorial/${id}.html">사설 ${id}</a>`;
+			const item = (id: number, meta: string) => `<li class="item">${link(id)}${meta}</li>`;
+			const meta = (id: number) =>
+				`<p class="desc">요약 ${id}</p><span>2026-03-0${id} 09:00</span><img src="https://img.hani.co.kr/${id}.jpg">`;
+			// Article 2 is also linked above the list, and article 3 has no metadata
+			const html = `${link(2)}<ul>${item(1, meta(1))}${item(2, meta(2))}${item(3, "")}</ul>`;
+
+			const articles = scraper.parse(html).sort((a, b) => a.url.localeCompare(b.url));
+
+			expect(articles).toHaveLength(3);
+			for (const id of [1, 2]) {
+				expect(articles[id - 1]).toMatchObject({
+					summary: `요약 ${id}`,
+					published_at: `2026-03-0${id}T09:00:00+09:00`,
+					image_url: `https://img.hani.co.kr/${id}.jpg`,
+				});
+			}
+			expect(articles[2]).toMatchObject({ summary: null, image_url: null });
+			expect(articles[2].published_at).not.toMatch(/^2026-03-0/);
+		});
 	});
 });
