@@ -56,6 +56,11 @@ describe("KhanScraper", () => {
 		expect(articles[0].summary).toContain("사설 내용 요약");
 	});
 
+	it.each(["", " <b> </b> "])("treats an empty desc %j as a missing summary", (desc) => {
+		const html = sampleHtml.replace(/(<p class="desc">)[^<]*/, `$1${desc}`);
+		expect(scraper.parse(html)[0].summary).toBeNull();
+	});
+
 	it("parses date correctly", () => {
 		const articles = scraper.parse(sampleHtml);
 		expect(articles[0].published_at).toMatch(/2026-03-13/);

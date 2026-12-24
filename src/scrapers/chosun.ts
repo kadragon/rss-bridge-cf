@@ -1,6 +1,7 @@
 import { newspaperSources } from "../feeds";
 import { parseRssItems } from "../parsers/rss";
 import { cleanText, fetchWithRetry, parseDate } from "./base";
+import { toPlainSummary } from "./opinion";
 import type { NewspaperScraper, ScrapedArticle } from "./types";
 
 const CHOSUN_BASE = "https://www.chosun.com";
@@ -273,7 +274,7 @@ export class ChosunScraper implements NewspaperScraper {
 					newspaper: this.name,
 					title: this.cleanTitle(title),
 					url: fullUrl,
-					summary: prologue ? cleanText(prologue).slice(0, 200) : null,
+					summary: toPlainSummary(prologue),
 					published_at: parseDate(createDate),
 					image_url: null,
 				});

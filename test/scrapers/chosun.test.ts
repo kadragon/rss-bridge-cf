@@ -96,6 +96,15 @@ describe("ChosunScraper", () => {
 			expect(articles[0].url).toContain("chosun.com/opinion/editorial/");
 		});
 
+		it("treats a markup-only prologue as a missing summary", () => {
+			const articleList = [
+				{ title: "빈 요약", url: "/opinion/editorial/1/", prologue: "<p> </p>" },
+				{ title: "요약", url: "/opinion/editorial/2/", prologue: "<p>본문 요약</p>" },
+			];
+			const html = `<script id="__NEXT_DATA__">${JSON.stringify({ articleList })}</script>`;
+			expect(scraper.parse(html).map((item) => item.summary)).toEqual([null, "본문 요약"]);
+		});
+
 		it("returns empty for HTML with no editorial links", () => {
 			const html = "<html><body>Hello</body></html>";
 			const articles = scraper.parse(html);
