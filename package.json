@@ -11,7 +11,8 @@
 		"lint": "biome check .",
 		"lint:fix": "biome check --write .",
 		"format": "biome format --write .",
-		"typecheck": "tsc --noEmit"
+		"typecheck": "tsc --noEmit",
+		"check:boundaries": "! grep -rn \"\\.prepare(\" src --include=\"*.ts\" --exclude-dir=db && ! grep -rn \"toISOString()\" src --include=\"*.ts\""
 	},
 	"dependencies": {
 		"hono": "^5.0.3"

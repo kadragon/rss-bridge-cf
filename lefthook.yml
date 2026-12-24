@@ -1,7 +1,9 @@
 pre-commit:
   commands:
     biome:
-      glob: "*.{ts,tsx,js,jsx,json}"
+      glob: "*.{ts,tsx,js,jsx,json,md}"
       run: npx biome check --write {staged_files} && git add {staged_files}
     typecheck:
       run: npx tsc --noEmit
+    boundaries:
+      run: npm run --silent check:boundaries

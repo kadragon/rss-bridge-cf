@@ -25,5 +25,8 @@ jobs:
       - name: Lint
         run: bun run lint
 
+      - name: Boundaries
+        run: bun run check:boundaries
+
       - name: Test
         run: bun run test
