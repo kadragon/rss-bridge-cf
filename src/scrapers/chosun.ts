@@ -10,7 +10,8 @@ const API_URL = `${CHOSUN_BASE}/pf/api/v3/content/fetch/story-feed?query=${encod
 		excludeContentTypes: "gallery, video",
 		expandRelated: true,
 		includeContentTypes: "story",
-		includeSections: EDITORIAL_PATH,
+		// The API answers with no articles when the section ends in a slash
+		includeSections: "/opinion/editorial",
 		size: 20,
 	}),
 )}`;
@@ -42,40 +43,47 @@ export class ChosunScraper implements NewspaperScraper {
 	readonly origin = CHOSUN_BASE;
 
 	async scrape(): Promise<ScrapedArticle[]> {
-		// Strategy 1: Fusion API
-		try {
-			const apiResponse = await fetchWithRetry(API_URL, {
+		const apiArticles = await this.tryListing("API", async () => {
+			const response = await fetchWithRetry(API_URL, {
 				headers: { Accept: "application/json" },
 			});
-			const json = await apiResponse.json();
-			const articles = this.parseApi(json);
-			if (articles.length > 0) {
-				return articles;
-			}
-		} catch {
-			// API failed, try HTML fallback
-		}
+			return this.parseApi(await response.json());
+		});
+		if (apiArticles.length > 0) return apiArticles;
 
-		// Strategy 2: HTML page with embedded JSON or links
-		try {
-			const pageResponse = await fetchWithRetry(EDITORIAL_PAGE_URL);
-			const html = await pageResponse.text();
-			const articles = this.parse(html);
-			if (articles.length > 0) {
-				return articles;
-			}
-		} catch {
-			// HTML fallback failed, try Google News RSS
-		}
+		// HTML page with embedded JSON or links
+		const pageArticles = await this.tryListing("editorial page", async () => {
+			const response = await fetchWithRetry(EDITORIAL_PAGE_URL);
+			return this.parse(await response.text());
+		});
+		if (pageArticles.length > 0) return pageArticles;
 
-		// Strategy 3: Google News RSS fallback
-		try {
-			const rssResponse = await fetchWithRetry(GOOGLE_NEWS_RSS_URL, {
+		throw new Error("No editorials in the publisher listings");
+	}
+
+	/** Google News search, whose links are wrapper URLs instead of publisher URLs. */
+	async scrapeFallback(): Promise<ScrapedArticle[]> {
+		const articles = await this.tryListing("Google News", async () => {
+			const response = await fetchWithRetry(GOOGLE_NEWS_RSS_URL, {
 				headers: { Accept: "application/rss+xml, application/xml, text/xml" },
 			});
-			const xml = await rssResponse.text();
-			return this.parseGoogleRss(xml);
-		} catch {
+			return this.parseGoogleRss(await response.text());
+		});
+		if (articles.length > 0) return articles;
+
+		throw new Error("No editorials in the publisher listings or Google News");
+	}
+
+	private async tryListing(
+		label: string,
+		read: () => Promise<ScrapedArticle[]>,
+	): Promise<ScrapedArticle[]> {
+		try {
+			const articles = await read();
+			if (articles.length === 0) console.warn(`[CRON] ${this.name}: ${label} listed no editorials`);
+			return articles;
+		} catch (error) {
+			console.warn(`[CRON] ${this.name}: ${label} failed`, error);
 			return [];
 		}
 	}
@@ -369,7 +377,8 @@ export class ChosunScraper implements NewspaperScraper {
 
 			articles.push({
 				newspaper: this.name,
-				title: this.cleanTitle(title),
+				// Google News appends the publisher name to every headline
+				title: this.cleanTitle(title).replace(/\s+-\s+조선일보$/, ""),
 				url,
 				// RSS fallback has no preview text — degraded mode, null is acceptable
 				summary: null,

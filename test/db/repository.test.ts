@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { getPlatformProxy } from "wrangler";
-import { applyScrapeResults } from "../../src/db/repository";
+import { applyScrapeResults, insertUnstoredTitles } from "../../src/db/repository";
 import { toKstIso } from "../../src/scrapers/base";
 import type { ScrapedArticle } from "../../src/scrapers/types";
 
@@ -76,5 +76,61 @@ describe("Scrape reconciliation", () => {
 
 		expect(result).toEqual({ inserted: 0, removed: 0, restored: 0 });
 		expect(await removedTitles()).toEqual([]);
+	});
+
+	it("reconciles a listing above the D1 bound-parameter limit", async () => {
+		const listing = Array.from({ length: 120 }, (_, index) => article(`listed-${index}`));
+		const back = listing[119];
+		await applyScrapeResults(db, name, [back, article("gone")]);
+		await applyScrapeResults(db, name, [article("gone")]);
+		expect(await removedTitles()).toEqual([back.title]);
+
+		const result = await applyScrapeResults(db, name, listing);
+
+		expect(result).toEqual({ inserted: 119, removed: 1, restored: 1 });
+		expect(await removedTitles()).toEqual(["gone"]);
+	});
+
+	it.each([
+		["경제성장률 15% 전망", 1],
+		["경제성장률 1.5 전망", 1],
+		["경제성장률  1.5%\u00a0전망", 0],
+		["경제성장률 1.5% 전망".normalize("NFD"), 0],
+	])("compares fallback title %j by its symbols", async (title, inserted) => {
+		await applyScrapeResults(db, name, [{ ...article("stored"), title: "경제성장률 1.5% 전망" }]);
+
+		expect(await insertUnstoredTitles(db, name, [{ ...article("wrapped"), title }])).toBe(inserted);
+	});
+
+	it("matches fallback titles whose curly quotes became straight", async () => {
+		await applyScrapeResults(db, name, [
+			{ ...article("stored"), title: "“계엄 반대” 성명, ‘판박이’" },
+		]);
+
+		const wrapped = { ...article("wrapped"), title: "\"계엄 반대\" 성명, '판박이'" };
+		expect(await insertUnstoredTitles(db, name, [wrapped])).toBe(0);
+	});
+
+	it("adds only unstored titles from a fallback listing and keeps stored articles", async () => {
+		const stored = { ...article("stored"), title: "“계엄 반대” 성명, 왜" };
+		const removed = article("removed");
+		await applyScrapeResults(db, name, [stored, removed]);
+		await applyScrapeResults(db, name, [stored]);
+		await applyScrapeResults(db, "경향신문", [article("fresh", 1, "경향신문")]);
+
+		const inserted = await insertUnstoredTitles(db, name, [
+			{ ...article("wrapped-1"), title: '"계엄 반대" 성명, 왜' },
+			{ ...article("wrapped-2"), title: "removed" },
+			{ ...article("wrapped-3"), title: "fresh" },
+			{ ...article("wrapped-4"), title: "fresh" },
+		]);
+
+		expect(inserted).toBe(1);
+		const { results } = await db
+			.prepare("SELECT url FROM articles WHERE newspaper = ? AND removed_at IS NULL ORDER BY url")
+			.bind(name)
+			.all<{ url: string }>();
+		expect(results.map((row) => row.url)).toEqual([stored.url, article("wrapped-3").url]);
+		expect(await removedTitles()).toEqual(["removed"]);
 	});
 });

@@ -164,10 +164,12 @@ describe("ChosunScraper", () => {
 
 	describe("scrape", () => {
 		afterEach(() => {
+			vi.useRealTimers();
 			vi.unstubAllGlobals();
+			vi.restoreAllMocks();
 		});
 
-		it("reads editorials from Google News when the publisher listing is empty", async () => {
+		it("reads editorials from Google News only through the fallback listing", async () => {
 			const xml = `<rss><channel><title>Google News</title>
 				<item><title><![CDATA[ [사설] 첫 제목 - 조선일보 ]]></title><link>https://news.google.com/rss/articles/A?oc=5</link><pubDate>Fri, 13 Mar 2026 15:00:00 GMT</pubDate></item>
 				<item><title>A &amp;amp; B &#39;제목&#39;</title><link>https://www.chosun.com/opinion/editorial/2026/03/14/B/</link><pubDate>Fri, 13 Mar 2026 16:00:00 GMT</pubDate></item>
@@ -182,10 +184,11 @@ describe("ChosunScraper", () => {
 				}),
 			);
 
-			expect(await scraper.scrape()).toEqual([
+			await expect(scraper.scrape()).rejects.toThrow("No editorials");
+			expect(await scraper.scrapeFallback()).toEqual([
 				{
 					newspaper: "조선일보",
-					title: "첫 제목 - 조선일보",
+					title: "첫 제목",
 					url: "https://news.google.com/rss/articles/A?oc=5",
 					summary: null,
 					published_at: "2026-03-14T00:00:00+09:00",
@@ -199,6 +202,53 @@ describe("ChosunScraper", () => {
 					published_at: "2026-03-14T01:00:00+09:00",
 					image_url: null,
 				},
+			]);
+		});
+
+		it("asks the story feed for the editorial section without a trailing slash", async () => {
+			const fetch = vi.fn(async (_url: string) =>
+				Response.json({
+					content_elements: [
+						{ headlines: { basic: "사설" }, canonical_url: "/opinion/editorial/2026/12/25/A/" },
+					],
+				}),
+			);
+			vi.stubGlobal("fetch", fetch);
+
+			expect(await scraper.scrape()).toHaveLength(1);
+			expect(fetch).toHaveBeenCalledOnce();
+			const url = new URL(fetch.mock.calls[0][0]);
+			expect(url.origin + url.pathname).toBe(
+				"https://www.chosun.com/pf/api/v3/content/fetch/story-feed",
+			);
+			expect(JSON.parse(url.searchParams.get("query") ?? "")).toEqual({
+				excludeContentTypes: "gallery, video",
+				expandRelated: true,
+				includeContentTypes: "story",
+				includeSections: "/opinion/editorial",
+				size: 20,
+			});
+		});
+
+		it("logs every failed listing and rejects when none has editorials", async () => {
+			vi.useFakeTimers();
+			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+			vi.stubGlobal(
+				"fetch",
+				vi.fn(async () => new Response("", { status: 403 })),
+			);
+
+			const publisher = expect(scraper.scrape()).rejects.toThrow("No editorials");
+			await vi.runAllTimersAsync();
+			await publisher;
+			const fallback = expect(scraper.scrapeFallback()).rejects.toThrow("Google News");
+			await vi.runAllTimersAsync();
+			await fallback;
+
+			expect(warn.mock.calls.map(([message]) => message)).toEqual([
+				"[CRON] 조선일보: API failed",
+				"[CRON] 조선일보: editorial page failed",
+				"[CRON] 조선일보: Google News failed",
 			]);
 		});
 	});

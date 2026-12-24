@@ -96,6 +96,11 @@ export function stripHtmlTags(html: string): string {
 	return result.replace(/[<>]/g, "");
 }
 
+function fromEntityCode(code: number): string {
+	// String.fromCodePoint throws above the Unicode range
+	return code <= 0x10ffff ? String.fromCodePoint(code) : "\ufffd";
+}
+
 export function decodeEntities(text: string): string {
 	return text
 		.replace(/&lt;/g, "<")
@@ -103,8 +108,8 @@ export function decodeEntities(text: string): string {
 		.replace(/&quot;/g, '"')
 		.replace(/&#39;/g, "'")
 		.replace(/&apos;/g, "'")
-		.replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(Number.parseInt(hex, 16)))
-		.replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(Number.parseInt(dec, 10)))
+		.replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => fromEntityCode(Number.parseInt(hex, 16)))
+		.replace(/&#(\d+);/g, (_, dec) => fromEntityCode(Number.parseInt(dec, 10)))
 		.replace(/&nbsp;/g, " ")
 		.replace(/&amp;/g, "&"); // must be last: prevents double-unescaping of &amp;lt; → <
 }

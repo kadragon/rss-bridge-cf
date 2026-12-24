@@ -29,6 +29,39 @@ export async function insertArticles(db: D1Database, articles: ScrapedArticle[])
 	return results.reduce((sum, r) => sum + (r.meta.changes ?? 0), 0);
 }
 
+/** Folds only what Google News changes in a headline: quote style, whitespace and Unicode form. */
+function titleKey(title: string): string {
+	return title
+		.normalize("NFC")
+		.replace(/[“”„‟]/g, '"')
+		.replace(/[‘’‚‛]/g, "'")
+		.replace(/\s+/g, " ")
+		.trim();
+}
+
+/**
+ * Inserts articles whose title is not stored yet for the newspaper, for listings
+ * that link the same article under another URL. Removed articles count as stored.
+ */
+export async function insertUnstoredTitles(
+	db: D1Database,
+	newspaper: string,
+	articles: ScrapedArticle[],
+): Promise<number> {
+	const { results } = await db
+		.prepare("SELECT title FROM articles WHERE newspaper = ?")
+		.bind(newspaper)
+		.all<{ title: string }>();
+	const seen = new Set(results.map((row) => titleKey(row.title)));
+	const unstored = articles.filter(({ title }) => {
+		const key = titleKey(title);
+		if (seen.has(key)) return false;
+		seen.add(key);
+		return true;
+	});
+	return insertArticles(db, unstored);
+}
+
 export async function storedSummaries(
 	db: D1Database,
 	newspaper: string,
@@ -90,7 +123,8 @@ async function markRemovedArticles(
 
 	const now = toKstIso(new Date());
 	const cutoffDate = toKstIso(new Date(Date.now() - 86_400_000));
-	const placeholders = activeUrls.map(() => "?").join(", ");
+	// One bound value for the whole listing: D1 allows 100 bound parameters per query
+	const activeUrlsJson = JSON.stringify(activeUrls);
 
 	const removeResult = await db
 		.prepare(
@@ -98,10 +132,10 @@ async function markRemovedArticles(
 			 SET removed_at = ?
 			 WHERE newspaper = ?
 			   AND published_at >= ?
-			   AND url NOT IN (${placeholders})
+			   AND url NOT IN (SELECT value FROM json_each(?))
 			   AND removed_at IS NULL`,
 		)
-		.bind(now, newspaper, cutoffDate, ...activeUrls)
+		.bind(now, newspaper, cutoffDate, activeUrlsJson)
 		.run();
 
 	const restoreResult = await db
@@ -109,10 +143,10 @@ async function markRemovedArticles(
 			`UPDATE articles
 			 SET removed_at = NULL
 			 WHERE newspaper = ?
-			   AND url IN (${placeholders})
+			   AND url IN (SELECT value FROM json_each(?))
 			   AND removed_at IS NOT NULL`,
 		)
-		.bind(newspaper, ...activeUrls)
+		.bind(newspaper, activeUrlsJson)
 		.run();
 
 	return {

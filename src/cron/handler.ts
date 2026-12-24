@@ -1,4 +1,9 @@
-import { applyScrapeResults, insertArticles, storedSummaries } from "../db/repository";
+import {
+	applyScrapeResults,
+	insertArticles,
+	insertUnstoredTitles,
+	storedSummaries,
+} from "../db/repository";
 import { DamoangScraper } from "../scrapers/damoang";
 import { getAllScrapers } from "../scrapers/index";
 import { fillOpinionPreviews } from "../scrapers/opinion";
@@ -14,7 +19,15 @@ interface CollectionResult {
 }
 
 async function collectNewspaper(db: D1Database, scraper: NewspaperScraper) {
-	const articles = await scraper.scrape();
+	let articles: ScrapedArticle[];
+	try {
+		articles = await scraper.scrape();
+	} catch (error) {
+		if (!scraper.scrapeFallback) throw error;
+		console.warn(`[CRON] Using the fallback listing for ${scraper.name}`, error);
+		const inserted = await insertUnstoredTitles(db, scraper.name, await scraper.scrapeFallback());
+		return { inserted, removed: 0, restored: 0 };
+	}
 	const missing = articles.filter((article) => !article.summary);
 	if (missing.length) {
 		try {
@@ -83,7 +96,7 @@ export async function handleCron(db: D1Database) {
 			const message =
 				result.reason instanceof Error ? result.reason.message : String(result.reason);
 			results.push({ newspaper, inserted: 0, removed: 0, restored: 0, error: message });
-			console.error(`[CRON] error - ${message}`);
+			console.error(`[CRON] ${newspaper}: error - ${message}`);
 		}
 	}
 
