@@ -155,22 +155,31 @@ async function markRemovedArticles(
 	};
 }
 
-const GOOGLE_NEWS_URL = "https://news.google.com/";
-
-/** Marks fallback copies of any age as removed once the publisher's own row is in the feed. */
+/** Marks Google News copies of any age as removed once the publisher's own row is in the feed. */
 async function removeFallbackCopies(db: D1Database, newspaper: string): Promise<number> {
-	const { results } = await db
-		.prepare("SELECT id, title, url FROM articles WHERE newspaper = ? AND removed_at IS NULL")
+	// "0" follows "/", so the range is the URL prefix. The unary plus keeps SQLite on the
+	// URL index, so newspapers without copies do not read their whole history every hour.
+	const { results: wrapped } = await db
+		.prepare(
+			`SELECT id, title FROM articles
+			 WHERE url >= 'https://news.google.com/' AND url < 'https://news.google.com0'
+			   AND +newspaper = ? AND removed_at IS NULL`,
+		)
 		.bind(newspaper)
-		.all<{ id: number; title: string; url: string }>();
-	const isCopy = ({ url }: { url: string }) => url.startsWith(GOOGLE_NEWS_URL);
+		.all<{ id: number; title: string }>();
+	if (wrapped.length === 0) return 0;
+
+	const { results: visible } = await db
+		.prepare("SELECT id, title FROM articles WHERE newspaper = ? AND removed_at IS NULL")
+		.bind(newspaper)
+		.all<{ id: number; title: string }>();
+	const wrappedIds = new Set(wrapped.map((row) => row.id));
 	const published = new Set(
-		results.filter((row) => !isCopy(row)).map((row) => titleKey(row.title)),
+		visible.filter((row) => !wrappedIds.has(row.id)).map((row) => titleKey(row.title)),
 	);
 	// Older rows kept the publisher name that Google News appends to headlines
 	const suffix = ` - ${newspaper}`;
-	const copies = results.filter((row) => {
-		if (!isCopy(row)) return false;
+	const copies = wrapped.filter((row) => {
 		const key = titleKey(row.title);
 		return (
 			published.has(key) ||
