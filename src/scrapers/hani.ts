@@ -173,10 +173,10 @@ export class HaniScraper implements NewspaperScraper {
 
 	/** Returns the `<li>` around a position, or an empty string outside a list. */
 	private enclosingListItem(html: string, position: number): string {
-		const start = Math.max(html.lastIndexOf("<li>", position), html.lastIndexOf("<li ", position));
-		if (start < 0 || html.lastIndexOf("</li>", position) > start) return "";
-		const length = html.slice(position).search(/<\/?li[\s>]/);
-		return html.slice(start, length < 0 ? undefined : position + length);
+		const tag = [...html.slice(0, position).matchAll(/<(\/?)li[\s>]/gi)].at(-1);
+		if (!tag || tag[1]) return "";
+		const length = html.slice(position).search(/<\/?li[\s>]/i);
+		return html.slice(tag.index, length < 0 ? undefined : position + length);
 	}
 
 	private extractContext(listItem: string): {
