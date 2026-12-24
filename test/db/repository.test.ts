@@ -133,4 +133,40 @@ describe("Scrape reconciliation", () => {
 		expect(results.map((row) => row.url)).toEqual([stored.url, article("wrapped-3").url]);
 		expect(await removedTitles()).toEqual(["removed"]);
 	});
+
+	it("drops fallback copies of any age once the publisher listing has the title", async () => {
+		const google = (id: string, title: string, newspaper = name) => ({
+			...article(id, 72, newspaper),
+			title,
+			url: `https://news.google.com/rss/articles/${newspaper}-${id}`,
+		});
+		await insertUnstoredTitles(db, name, [
+			google("copy", '"계엄 반대" 성명, 왜'),
+			google("suffixed", `교육 개혁 - ${name}`),
+			google("only", "구글에만 있는 사설"),
+		]);
+		await insertUnstoredTitles(db, "경향신문", [google("other", "교육 개혁", "경향신문")]);
+		const listing = [
+			{ ...article("publisher-1", 72), title: "“계엄 반대” 성명, 왜" },
+			{ ...article("publisher-2", 72), title: "교육 개혁" },
+		];
+
+		expect(await applyScrapeResults(db, name, [])).toEqual({
+			inserted: 0,
+			removed: 0,
+			restored: 0,
+		});
+		expect(await applyScrapeResults(db, name, listing)).toEqual({
+			inserted: 2,
+			removed: 2,
+			restored: 0,
+		});
+
+		expect(await removedTitles()).toEqual(['"계엄 반대" 성명, 왜', `교육 개혁 - ${name}`]);
+		expect(await applyScrapeResults(db, name, listing)).toEqual({
+			inserted: 0,
+			removed: 0,
+			restored: 0,
+		});
+	});
 });
