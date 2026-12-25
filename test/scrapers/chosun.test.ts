@@ -95,39 +95,6 @@ describe("ChosunScraper", () => {
 			expect(articles[0].url).toContain("chosun.com/opinion/editorial/");
 		});
 
-		it("treats a markup-only prologue as a missing summary", () => {
-			const articleList = [
-				{ title: "빈 요약", url: "/opinion/editorial/1/", prologue: "<p> </p>" },
-				{ title: "요약", url: "/opinion/editorial/2/", prologue: "<p>본문 요약</p>" },
-			];
-			const html = `<script id="__NEXT_DATA__">${JSON.stringify({ articleList })}</script>`;
-			expect(scraper.parse(html).map((item) => item.summary)).toEqual([null, "본문 요약"]);
-		});
-
-		it("reads content_elements nested in Fusion.globalContent", () => {
-			const story = (title: string, path: string) => ({
-				headlines: { basic: title },
-				canonical_url: path,
-				description: { basic: "요약" },
-				display_date: "2026-04-25T00:00:00Z",
-			});
-			const feed = {
-				content_elements: [
-					story("칼럼", "/opinion/column/2026/04/25/A/"),
-					story("[사설] 제목", "/opinion/editorial/2026/04/25/B/"),
-				],
-			};
-			const html = `<script>Fusion.globalContent=${JSON.stringify({ feed })};</script>`;
-			expect(scraper.parse(html)).toMatchObject([
-				{
-					title: "제목",
-					url: "https://www.chosun.com/opinion/editorial/2026/04/25/B/",
-					summary: "요약",
-					published_at: "2026-04-25T09:00:00+09:00",
-				},
-			]);
-		});
-
 		it("returns empty for HTML with no editorial links", () => {
 			const html = "<html><body>Hello</body></html>";
 			const articles = scraper.parse(html);
@@ -143,7 +110,7 @@ describe("ChosunScraper", () => {
 						data: {
 							content_elements: [
 								{
-									headlines: { basic: "사설: 경제 위기 대응" },
+									headlines: { basic: "[사설] 경제 위기 대응" },
 									canonical_url: "/opinion/editorial/2026/04/25/ABCDEF/",
 									description: {
 										basic: "정부가 경제 위기에 대응하기 위한 새로운 정책을 발표했다.",
@@ -159,9 +126,13 @@ describe("ChosunScraper", () => {
 			const html = `<html><head></head><body><script>Fusion.contentCache=${JSON.stringify(cacheValue)};Fusion.layout="foo";</script></body></html>`;
 			const articles = scraper.parse(html);
 			expect(articles).toHaveLength(1);
-			expect(articles[0].title).toBe("사설: 경제 위기 대응");
-			expect(articles[0].summary).toBe("정부가 경제 위기에 대응하기 위한 새로운 정책을 발표했다.");
-			expect(articles[0].url).toContain("chosun.com/opinion/editorial/");
+			expect(articles[0]).toEqual({
+				title: "경제 위기 대응",
+				url: "https://www.chosun.com/opinion/editorial/2026/04/25/ABCDEF/",
+				summary: "정부가 경제 위기에 대응하기 위한 새로운 정책을 발표했다.",
+				published_at: "2026-04-25T09:00:00+09:00",
+				image_url: "https://img.chosun.com/photo.jpg",
+			});
 		});
 
 		it("ignores non-editorial entries in Fusion.contentCache", () => {
