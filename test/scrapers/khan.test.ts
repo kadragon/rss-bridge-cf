@@ -66,6 +66,18 @@ describe("KhanScraper", () => {
 		expect(articles[0].published_at).toMatch(/2026-03-13/);
 	});
 
+	it("takes the time from the article number when the date is relative", () => {
+		const html = sampleHtml
+			.replace("202603131804001", "202612241821001")
+			.replace("2026.03.13 18:04", "14시간 전");
+		expect(scraper.parse(html)[0].published_at).toBe("2026-12-24T18:21:00+09:00");
+	});
+
+	it("keeps an absolute date that differs from the article number", () => {
+		const html = sampleHtml.replace("2026.03.13 18:04", "2026.03.13 19:30");
+		expect(scraper.parse(html)[0].published_at).toBe("2026-03-13T19:30:00+09:00");
+	});
+
 	it("extracts image URL", () => {
 		const articles = scraper.parse(sampleHtml);
 		expect(articles[0].image_url).toBe("https://img.khan.co.kr/news/test.jpg");
