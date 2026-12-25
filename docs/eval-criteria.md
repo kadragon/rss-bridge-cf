@@ -38,7 +38,7 @@ Are D1 writes correct and idempotent?
 
 | Score | Description                                                                       |
 | ----- | --------------------------------------------------------------------------------- |
-| 5     | `INSERT OR IGNORE` prevents duplicates. Timestamps are KST. Schema matches types. |
+| 5     | `ON CONFLICT(url)` prevents duplicates. Timestamps are KST. Schema matches types. |
 | 4     | Idempotent. Minor timestamp or type mismatch.                                     |
 | 3     | Functionally correct but duplicates possible under concurrent runs.               |
 | 2     | Data shape mismatch between code and schema.                                      |

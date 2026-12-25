@@ -25,5 +25,5 @@ Cloudflare Worker가 매시 정각에 수집을 시작하고 D1에 저장합니�
 1. 공개 목록의 수집 허용 범위와 이용 조건을 확인합니다. 제목, 원문 고유 주소, 발행 시각을 확인할 수 있는 목록을 사용합니다.
 2. `src/feeds.ts`에 구독 주소의 마지막 경로와 저장할 출처명을 등록합니다. `all`은 통합 피드 전용입니다.
 3. `src/scrapers/`에 요청 횟수와 시간을 제한하는 수집기를 추가합니다. 발행 시각은 한국 표준시로 변환하고 원문 주소로 중복을 제거합니다.
-4. 신문은 `src/scrapers/index.ts`에 등록합니다. 다른 종류의 사이트는 다모앙처럼 `src/cron/handler.ts`에서 별도로 수집하고, `src/db/repository.ts`에서 기존 신문 전용 피드에 포함되지 않도록 합니다.
+4. 신문은 `src/scrapers/index.ts`에 등록합니다. 목록만 읽으면 되는 다른 사이트는 `src/scrapers/public.ts`의 `getPublicScrapers`에 등록합니다. 다모앙처럼 본문을 따로 요청해야 하는 사이트는 `src/cron/handler.ts`에 수집 작업을 추가합니다. 신문이 아닌 출처는 `src/feeds.ts`의 `feedSources`에만 등록해야 기존 신문 전용 피드에 섞이지 않습니다.
 5. `test/`에 중복, 날짜, 부분 실패, XML 출력 검사를 추가합니다. `bun run typecheck`, `bun run lint`, `bun run test`를 실행하고 통합 RSS에 새 출처가 포함되는지 확인합니다.
