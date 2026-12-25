@@ -20,6 +20,7 @@ Unknown sources return 404. The renderer escapes XML, formats publication times 
 
 - `src/scrapers/index.ts` registers newspaper scrapers. Each returns `ScrapedArticle[]` from the listing. The cron job passes the scraper's `name` to the repository, which stores it with every article. RSS listings are read through `src/parsers/rss.ts`. The repository marks missing recent entries as removed and restores entries that reappear. An empty listing skips removal. When a scraper with a `scrapeFallback()` listing fails, that listing only adds articles whose title is not stored yet. It never marks or restores articles. After a later publisher listing succeeds, the repository marks Google News copies of stored publisher articles as removed, whatever their age.
 - `src/scrapers/damoang.ts` uses `src/parsers/damoang.ts` to read public list and detail responses. It checks stored text before fetching up to 12 details with concurrency three. The official feed supplies titles and links when the listing is unavailable.
+- `src/scrapers/public.ts` registers the policy research and court listings through `getPublicScrapers()`. The cron job only inserts what they return. It never fetches previews for them or marks articles as removed.
 - `src/db/repository.ts` owns all D1 queries. It binds parameters, deduplicates by article URL and fills missing summaries. Existing bookmark and content cache data remain in D1 without public routes.
 
 ## Runtime boundaries
