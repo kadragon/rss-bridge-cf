@@ -35,7 +35,6 @@ export class DongaScraper implements NewspaperScraper {
 			url: link,
 			summary: toPlainSummary(description ?? undefined),
 			published_at: parseDate(pubDate),
-			image_url: null,
 		};
 	}
 }

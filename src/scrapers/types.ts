@@ -3,7 +3,6 @@ export interface ScrapedArticle {
 	url: string;
 	summary: string | null;
 	published_at: string;
-	image_url: string | null;
 }
 
 export interface SourceScraper {

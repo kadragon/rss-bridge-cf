@@ -78,11 +78,6 @@ describe("KhanScraper", () => {
 		expect(scraper.parse(html)[0].published_at).toBe("2026-03-13T19:30:00+09:00");
 	});
 
-	it("extracts image URL", () => {
-		const articles = scraper.parse(sampleHtml);
-		expect(articles[0].image_url).toBe("https://img.khan.co.kr/news/test.jpg");
-	});
-
 	it("returns empty for HTML without articles", () => {
 		const articles = scraper.parse("<html><body>No articles</body></html>");
 		expect(articles).toHaveLength(0);

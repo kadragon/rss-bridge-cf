@@ -52,7 +52,6 @@ describe("Damoang News", () => {
 				url: "https://damoang.net/new/123",
 				published_at: "2026-12-12T01:30:00+09:00",
 				summary: null,
-				image_url: null,
 			},
 		];
 		expect(parsePostsFromResponse(list(123, 123))).toEqual(expected);

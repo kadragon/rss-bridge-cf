@@ -27,9 +27,6 @@ interface ArcArticle {
 	first_publish_date?: string;
 	display_date?: string;
 	publish_date?: string;
-	promo_items?: {
-		basic?: { url?: string };
-	};
 }
 
 interface ArcApiResponse {
@@ -113,14 +110,12 @@ export class ChosunScraper implements NewspaperScraper {
 		const url = path.startsWith("http") ? path : `${CHOSUN_BASE}${path}`;
 		const summary = item.description?.basic ?? null;
 		const dateStr = item.first_publish_date ?? item.display_date ?? item.publish_date;
-		const imageUrl = item.promo_items?.basic?.url ?? null;
 
 		return {
 			title: stripEditorialLabel(title),
 			url,
 			summary: summary ? summary.slice(0, 200) : null,
 			published_at: parseDate(dateStr),
-			image_url: imageUrl,
 		};
 	}
 
@@ -226,7 +221,6 @@ export class ChosunScraper implements NewspaperScraper {
 				// RSS fallback has no preview text — degraded mode, null is acceptable
 				summary: null,
 				published_at: parseDate(pubDate),
-				image_url: null,
 			});
 		}
 

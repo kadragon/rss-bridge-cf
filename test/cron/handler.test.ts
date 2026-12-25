@@ -39,7 +39,6 @@ describe("Hourly feed collection", () => {
 			url: `https://damoang.net/new/${id}`,
 			summary: null,
 			published_at: "2026-12-12T01:30:00+09:00",
-			image_url: null,
 		}));
 		vi.spyOn(DamoangScraper.prototype, "scrape").mockResolvedValue({
 			articles,
@@ -70,7 +69,6 @@ describe("Hourly feed collection", () => {
 			url: `https://www.joongang.co.kr/article/${id}`,
 			summary: id === 1 ? "From list" : null,
 			published_at: "2026-12-12T01:30:00+09:00",
-			image_url: null,
 		}));
 		articles[2].url = "https://www.joongang.co.kr.example.org/article/3";
 		vi.mocked(getAllScrapers).mockReturnValue([
@@ -129,7 +127,6 @@ describe("Hourly feed collection", () => {
 			url: `https://www.joongang.co.kr/article/${id}`,
 			summary: null,
 			published_at: "2026-12-12T01:30:00+09:00",
-			image_url: null,
 		}));
 		articles[5].url = "https://example.org/article/6";
 		vi.mocked(getAllScrapers).mockReturnValue([
@@ -160,7 +157,6 @@ describe("Hourly feed collection", () => {
 			url: "https://www.hani.co.kr/arti/opinion/1.html",
 			summary: null,
 			published_at: "2026-12-12T01:30:00+09:00",
-			image_url: null,
 		};
 		vi.mocked(getAllScrapers).mockReturnValue([
 			{ name: "한겨레", origin: "https://www.hani.co.kr", scrape: async () => [article] },
@@ -225,7 +221,6 @@ describe("Hourly feed collection", () => {
 			url: "https://news.google.com/rss/articles/A",
 			summary: null,
 			published_at: "2026-12-12T01:30:00+09:00",
-			image_url: null,
 		};
 		vi.spyOn(console, "warn").mockImplementation(() => {});
 		vi.mocked(getAllScrapers).mockReturnValue([
@@ -257,7 +252,6 @@ describe("Hourly feed collection", () => {
 			url: `https://example.org/${id}`,
 			summary: null,
 			published_at: "2026-12-12T01:30:00+09:00",
-			image_url: null,
 		});
 		const nars = article("nars");
 		const scourt = article("scourt");

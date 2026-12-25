@@ -74,7 +74,6 @@ export class JoongangScraper implements NewspaperScraper {
 			// The listing shows no summary text; previews fill it later
 			summary: null,
 			published_at: this.extractDate(html),
-			image_url: this.extractImage(html),
 		};
 	}
 
@@ -91,10 +90,5 @@ export class JoongangScraper implements NewspaperScraper {
 			/<p[^>]*class="[^"]*date[^"]*"[^>]*>\s*(\d{4}\.\d{2}\.\d{2}\s+\d{2}:\d{2})\s*<\/p>/,
 		);
 		return parseDate(date?.[1]);
-	}
-
-	private extractImage(html: string): string | null {
-		const image = html.match(/<img[^>]*src="([^"]*)"/);
-		return image ? this.resolveUrl(image[1]) : null;
 	}
 }

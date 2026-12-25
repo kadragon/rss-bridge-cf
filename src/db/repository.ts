@@ -14,22 +14,15 @@ export async function insertArticles(
 	}
 
 	const statement = db.prepare(
-		`INSERT INTO articles (newspaper, title, url, summary, published_at, image_url)
-		 VALUES (?, ?, ?, ?, ?, ?)
+		`INSERT INTO articles (newspaper, title, url, summary, published_at)
+		 VALUES (?, ?, ?, ?, ?)
 		 ON CONFLICT(url) DO UPDATE SET summary = excluded.summary
 		 WHERE excluded.summary IS NOT NULL
 		   AND (articles.summary IS NULL OR (articles.summary = '' AND excluded.summary <> ''))`,
 	);
 
 	const batch = articles.map((article) =>
-		statement.bind(
-			newspaper,
-			article.title,
-			article.url,
-			article.summary,
-			article.published_at,
-			article.image_url,
-		),
+		statement.bind(newspaper, article.title, article.url, article.summary, article.published_at),
 	);
 
 	const urls = [...new Set(articles.map((article) => article.url))];

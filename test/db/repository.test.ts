@@ -21,7 +21,6 @@ function article(id: string, ageHours = 1, newspaper = name): ScrapedArticle {
 		url: `https://example.org/${newspaper}/${id}`,
 		summary: null,
 		published_at: toKstIso(new Date(Date.now() - ageHours * HOUR)),
-		image_url: null,
 	};
 }
 
@@ -110,6 +109,23 @@ describe("Scrape reconciliation", () => {
 
 		const row = await db.prepare("SELECT summary FROM articles").first<{ summary: string }>();
 		expect(row?.summary).toBe("요약");
+	});
+
+	it("stores no image for new rows and keeps the image of existing rows", async () => {
+		const old = article("old");
+		await insertArticles(db, name, [old, article("new")]);
+		const image = "https://img.example.org/old.jpg";
+		await db.prepare("UPDATE articles SET image_url = ? WHERE url = ?").bind(image, old.url).run();
+
+		await insertArticles(db, name, [{ ...old, summary: "요약" }]);
+
+		const { results } = await db
+			.prepare("SELECT title, summary, image_url FROM articles ORDER BY title DESC")
+			.all();
+		expect(results).toEqual([
+			{ title: "old", summary: "요약", image_url: image },
+			{ title: "new", summary: null, image_url: null },
+		]);
 	});
 
 	it("keeps the empty text of an image-only Damoang post as fetched", async () => {

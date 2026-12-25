@@ -33,7 +33,6 @@ describe("HaniScraper", () => {
 				url: "https://www.hani.co.kr/arti/opinion/editorial/12345.html",
 				summary: "요약 내용",
 				published_at: "2026-03-14T09:00:00+09:00",
-				image_url: null,
 			});
 			expect(articles[1]).toMatchObject({
 				title: "제목 2",
@@ -202,10 +201,9 @@ describe("HaniScraper", () => {
 				expect(articles[id - 1]).toMatchObject({
 					summary: `요약 ${id}`,
 					published_at: `2026-03-0${id}T09:00:00+09:00`,
-					image_url: `https://img.hani.co.kr/${id}.jpg`,
 				});
 			}
-			expect(articles[2]).toMatchObject({ summary: null, image_url: null });
+			expect(articles[2]).toMatchObject({ summary: null });
 			expect(articles[2].published_at).not.toMatch(/^2026-03-0/);
 		});
 	});

@@ -69,7 +69,6 @@ async function nars(): Promise<ScrapedArticle[]> {
 				url,
 				published_at,
 				summary: "정책연구 용역 보고서 (PDF)",
-				image_url: null,
 			},
 		];
 	});
@@ -112,7 +111,6 @@ async function ccourt(): Promise<ScrapedArticle[]> {
 				url: `https://ecourt.ccourt.go.kr/main/guide/view/caseAsk.do?eventNo=${encodeURIComponent(id)}`,
 				published_at,
 				summary: [text(row.endrsta), text(row.eventNickName)].filter(Boolean).join(" · ") || null,
-				image_url: null,
 			},
 		];
 	});
@@ -139,7 +137,6 @@ async function scourt(): Promise<ScrapedArticle[]> {
 				url: `https://library.scourt.go.kr/search/judg/judgDetail?seqNo=${id}&kindCode=2&langCode=`,
 				published_at,
 				summary: text(row.VOL_TITLE) || null,
-				image_url: null,
 			},
 		];
 	});

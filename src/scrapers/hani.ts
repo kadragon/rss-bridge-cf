@@ -63,7 +63,6 @@ export class HaniScraper implements NewspaperScraper {
 			url: item.url.startsWith("http") ? item.url : `${this.origin}${item.url}`,
 			summary: toPlainSummary(item.prologue),
 			published_at: parseDate(item.createDate),
-			image_url: null,
 		};
 	}
 
@@ -101,7 +100,6 @@ export class HaniScraper implements NewspaperScraper {
 				url,
 				summary: context.summary,
 				published_at: context.publishedAt,
-				image_url: context.imageUrl,
 			});
 		}
 
@@ -119,7 +117,6 @@ export class HaniScraper implements NewspaperScraper {
 	private extractContext(listItem: string): {
 		summary: string | null;
 		publishedAt: string;
-		imageUrl: string | null;
 	} {
 		const summaryMatch = listItem.match(/<p\s[^>]*class="[^"]*prologue[^"]*"[^>]*>([\s\S]*?)<\/p>/);
 		const summary = toPlainSummary(summaryMatch?.[1]);
@@ -131,9 +128,6 @@ export class HaniScraper implements NewspaperScraper {
 				: undefined,
 		);
 
-		const imgMatch = listItem.match(/<img[^>]*src="([^"]+)"/);
-		const imageUrl = imgMatch ? imgMatch[1] : null;
-
-		return { summary, publishedAt, imageUrl };
+		return { summary, publishedAt };
 	}
 }

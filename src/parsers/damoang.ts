@@ -44,7 +44,6 @@ function addPost(
 		url: `https://damoang.net/new/${id}`,
 		published_at: toKstIso(date),
 		summary: null,
-		image_url: null,
 	});
 }
 
