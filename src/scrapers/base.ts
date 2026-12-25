@@ -118,6 +118,11 @@ export function cleanText(html: string): string {
 	return decodeEntities(stripHtmlTags(html)).replace(/\s+/g, " ").trim();
 }
 
+/** Removes the label that newspapers put before editorial headlines. */
+export function stripEditorialLabel(title: string): string {
+	return title.replace(/^\[사설\]\s*/, "").trim();
+}
+
 /** Date 객체를 KST ISO 8601 문자열로 변환 */
 export function toKstIso(date: Date): string {
 	const kst = new Date(date.getTime() + 9 * 60 * 60 * 1000);

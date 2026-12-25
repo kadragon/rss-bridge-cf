@@ -1,6 +1,6 @@
 import { newspaperSources } from "../feeds";
 import { parseRssItems, type RssItem } from "../parsers/rss";
-import { fetchWithRetry, parseDate } from "./base";
+import { fetchWithRetry, parseDate, stripEditorialLabel } from "./base";
 import { toPlainSummary } from "./opinion";
 import type { NewspaperScraper, ScrapedArticle } from "./types";
 
@@ -28,7 +28,7 @@ export class DongaScraper implements NewspaperScraper {
 
 		if (!isSasul) return null;
 
-		const cleanTitle = title.replace(/^\[사설\]\s*/, "").trim();
+		const cleanTitle = stripEditorialLabel(title);
 
 		return {
 			title: cleanTitle || title,

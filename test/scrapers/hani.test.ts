@@ -9,64 +9,52 @@ describe("HaniScraper", () => {
 	});
 
 	describe("parse", () => {
-		it("parses articles from __NEXT_DATA__ with articleList", () => {
-			const html = `
-				<html><body>
-				<script id="__NEXT_DATA__" type="application/json">
+		const nextData = (articleList: object[]) =>
+			`<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({
+				props: { pageProps: { listData: { articleList }, mostReadArticleList: [] } },
+			})}</script>`;
+
+		it("parses articles from the __NEXT_DATA__ list", () => {
+			const html = nextData([
 				{
-					"props": {
-						"pageProps": {
-							"listData": {
-								"articleList": [
-									{
-										"id": 12345,
-										"title": "사설 제목 1",
-										"subtitle": "요약 내용",
-										"createDate": "2026-03-14 09:00",
-										"thumbnail": "https://img.hani.co.kr/test.jpg",
-										"url": "/arti/opinion/editorial/12345.html"
-									},
-									{
-										"id": 67890,
-										"title": "사설 제목 2",
-										"subtitle": "두 번째 요약",
-										"createDate": "2026-03-14 10:00",
-										"thumbnail": "https://img.hani.co.kr/test2.jpg",
-										"article_url": "https://www.hani.co.kr/arti/opinion/editorial/67890.html"
-									}
-								]
-							}
-						}
-					}
-				}
-				</script>
-				</body></html>
-			`;
+					id: 12345,
+					title: "[사설] 제목 1",
+					prologue: "요약 내용",
+					createDate: "2026-03-14 09:00",
+					url: "/arti/opinion/editorial/12345.html",
+				},
+				{ id: 67890, title: "제목 2", url: "https://www.hani.co.kr/arti/67890.html" },
+			]);
 
 			const articles = scraper.parse(html);
 			expect(articles).toHaveLength(2);
-			expect(articles[0].title).toBe("사설 제목 1");
-			expect(articles[0].url).toContain("hani.co.kr");
-			expect(articles[0].summary).toBe("요약 내용");
-			expect(articles[0].image_url).toBe("https://img.hani.co.kr/test.jpg");
-			expect(articles[1].title).toBe("사설 제목 2");
+			expect(articles[0]).toEqual({
+				title: "[사설] 제목 1",
+				url: "https://www.hani.co.kr/arti/opinion/editorial/12345.html",
+				summary: "요약 내용",
+				published_at: "2026-03-14T09:00:00+09:00",
+				image_url: null,
+			});
+			expect(articles[1]).toMatchObject({
+				title: "제목 2",
+				url: "https://www.hani.co.kr/arti/67890.html",
+				summary: null,
+			});
 		});
 
-		it("keeps existing subtitles and fills missing ones with capped plain text", () => {
-			const articleList = [
-				{
-					id: 1,
-					title: "본문",
-					prologue: "<b>첫 줄</b>  &lt;i&gt;둘째&lt;/i&gt; &amp; 셋째",
-				},
-				{ id: 2, title: "길이", prologue: "😀".repeat(250) },
-				{ id: 3, title: "대체", prologue: "다른 내용", subtitle: "부제만".repeat(80) },
-			];
-			const html = `<script id="__NEXT_DATA__">${JSON.stringify({ articleList })}</script>`;
-			expect(scraper.parse(html).map((item) => item.summary)).toEqual([
+		it("stores the prologue as capped plain text", () => {
+			const item = (id: number, prologue: string) => ({
+				title: `제목 ${id}`,
+				url: `/arti/opinion/editorial/${id}.html`,
+				prologue,
+			});
+			const html = nextData([
+				item(1, "<b>첫 줄</b>  &lt;i&gt;둘째&lt;/i&gt; &amp; 셋째"),
+				item(2, "😀".repeat(250)),
+			]);
+			expect(scraper.parse(html).map(({ summary }) => summary)).toEqual([
 				"첫 줄 둘째 & 셋째",
 				"😀".repeat(200),
-				"부제만".repeat(80),
 			]);
 		});
 

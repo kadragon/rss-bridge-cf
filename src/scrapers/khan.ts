@@ -1,5 +1,5 @@
 import { newspaperSources } from "../feeds";
-import { cleanText, fetchWithRetry, parseDate } from "./base";
+import { cleanText, fetchWithRetry, parseDate, stripEditorialLabel } from "./base";
 import { toPlainSummary } from "./opinion";
 import type { NewspaperScraper, ScrapedArticle } from "./types";
 
@@ -49,7 +49,7 @@ export class KhanScraper implements NewspaperScraper {
 
 			if (title?.includes("[사설]") && !articles.some((a) => a.url === url)) {
 				articles.push({
-					title: title.replace(/^\[사설\]\s*/, "").trim(),
+					title: stripEditorialLabel(title),
 					url,
 					summary: null,
 					published_at: parseDate(),
@@ -75,8 +75,7 @@ export class KhanScraper implements NewspaperScraper {
 		const rawTitle = titleMatch ? cleanText(titleMatch[1]).trim() : null;
 		if (!rawTitle) return null;
 
-		// Clean [사설] prefix
-		const title = rawTitle.replace(/^\[사설\]\s*/, "").trim();
+		const title = stripEditorialLabel(rawTitle);
 
 		// Summary from <p class="desc">
 		const summaryMatch = html.match(/<p[^>]*class="desc"[^>]*>([\s\S]*?)<\/p>/);

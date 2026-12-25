@@ -1,7 +1,6 @@
 import { newspaperSources } from "../feeds";
 import { parseRssItems } from "../parsers/rss";
-import { cleanText, fetchWithRetry, parseDate } from "./base";
-import { toPlainSummary } from "./opinion";
+import { cleanText, fetchWithRetry, parseDate, stripEditorialLabel } from "./base";
 import type { NewspaperScraper, ScrapedArticle } from "./types";
 
 const CHOSUN_BASE = "https://www.chosun.com";
@@ -29,14 +28,12 @@ interface ArcArticle {
 	display_date?: string;
 	publish_date?: string;
 	promo_items?: {
-		basic?: { url?: string; resized_params?: Record<string, string> };
+		basic?: { url?: string };
 	};
 }
 
 interface ArcApiResponse {
 	content_elements?: ArcArticle[];
-	articles?: ArcArticle[];
-	data?: ArcArticle[];
 }
 
 export class ChosunScraper implements NewspaperScraper {
@@ -52,7 +49,7 @@ export class ChosunScraper implements NewspaperScraper {
 		});
 		if (apiArticles.length > 0) return apiArticles;
 
-		// HTML page with embedded JSON or links
+		// HTML page with cached story feeds or links
 		const pageArticles = await this.tryListing("editorial page", async () => {
 			const response = await fetchWithRetry(EDITORIAL_PAGE_URL);
 			return this.parse(await response.text());
@@ -92,8 +89,7 @@ export class ChosunScraper implements NewspaperScraper {
 	parseApi(json: unknown): ScrapedArticle[] {
 		if (!json || typeof json !== "object") return [];
 
-		const data = json as ArcApiResponse;
-		return this.parseArcArticles(data.content_elements ?? data.articles ?? data.data ?? []);
+		return this.parseArcArticles((json as ArcApiResponse).content_elements ?? []);
 	}
 
 	private parseArcArticles(elements: ArcArticle[]): ScrapedArticle[] {
@@ -120,7 +116,7 @@ export class ChosunScraper implements NewspaperScraper {
 		const imageUrl = item.promo_items?.basic?.url ?? null;
 
 		return {
-			title: this.cleanTitle(title),
+			title: stripEditorialLabel(title),
 			url,
 			summary: summary ? summary.slice(0, 200) : null,
 			published_at: parseDate(dateStr),
@@ -129,49 +125,9 @@ export class ChosunScraper implements NewspaperScraper {
 	}
 
 	parse(html: string): ScrapedArticle[] {
-		// Try embedded JSON first (__NEXT_DATA__, Fusion global state, etc.)
-		const jsonArticles = this.parseEmbeddedJson(html);
-		if (jsonArticles.length > 0) {
-			return jsonArticles;
-		}
-
-		// Fallback to parsing anchor tags
-		return this.parseFromAnchors(html);
-	}
-
-	private parseEmbeddedJson(html: string): ScrapedArticle[] {
-		// Strategy A: Fusion.contentCache (Arc CMS — contains story-feed content_elements)
-		const cacheJson = this.extractFusionContentCache(html);
-		if (cacheJson) {
-			const extracted = this.extractFromContentCache(cacheJson);
-			if (extracted.length > 0) return extracted;
-		}
-
-		// Strategy B: __NEXT_DATA__, Fusion.globalContent, __PRELOADED_STATE__
-		const jsonPatterns = [
-			/<script[^>]*id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/i,
-			/<script[^>]*>window\.__PRELOADED_STATE__\s*=\s*([\s\S]*?)<\/script>/i,
-			/<script[^>]*>Fusion\.globalContent\s*=\s*([\s\S]*?)<\/script>/i,
-			/<script[^>]*>window\.Fusion\s*=\s*([\s\S]*?)<\/script>/i,
-		];
-
-		for (const pattern of jsonPatterns) {
-			const match = html.match(pattern);
-			if (!match) continue;
-
-			try {
-				const jsonStr = match[1].replace(/;?\s*$/, "");
-				const parsed = JSON.parse(jsonStr);
-				const extracted = this.extractArticlesFromJson(parsed);
-				if (extracted.length > 0) {
-					return extracted;
-				}
-			} catch {
-				// JSON parse failed, try next pattern
-			}
-		}
-
-		return [];
+		// The page renders its list from the story feeds cached in a script
+		const cached = this.extractFromContentCache(this.extractFusionContentCache(html));
+		return cached.length > 0 ? cached : this.parseFromAnchors(html);
 	}
 
 	private extractFusionContentCache(html: string): unknown | null {
@@ -244,82 +200,6 @@ export class ChosunScraper implements NewspaperScraper {
 		return [];
 	}
 
-	private extractArticlesFromJson(obj: unknown): ScrapedArticle[] {
-		const articles: ScrapedArticle[] = [];
-		if (!obj || typeof obj !== "object") return articles;
-
-		const record = obj as Record<string, unknown>;
-
-		// __NEXT_DATA__: props.pageProps.listData.articleList[]
-		const articleList = this.findArticleList(record);
-		if (articleList.length > 0) {
-			for (const item of articleList) {
-				const rec = item as Record<string, unknown>;
-				const title = rec.title as string | undefined;
-				const url = rec.url as string | undefined;
-				const createDate = rec.createDate as string | undefined;
-				const prologue = rec.prologue as string | undefined;
-
-				if (!title || !url) continue;
-
-				const fullUrl = (url as string).startsWith("http") ? url : `${CHOSUN_BASE}${url}`;
-
-				articles.push({
-					title: this.cleanTitle(title),
-					url: fullUrl,
-					summary: toPlainSummary(prologue),
-					published_at: parseDate(createDate),
-					image_url: null,
-				});
-			}
-			if (articles.length > 0) return articles;
-		}
-
-		// Fallback: Arc content_elements
-		if (Array.isArray(record.content_elements)) {
-			const stories = this.parseArcArticles(record.content_elements);
-			if (stories.length > 0) return stories;
-		}
-
-		// Traverse nested objects
-		for (const value of Object.values(record)) {
-			if (value && typeof value === "object" && !Array.isArray(value)) {
-				const nested = this.extractArticlesFromJson(value);
-				if (nested.length > 0) return nested;
-			}
-		}
-
-		return articles;
-	}
-
-	private findArticleList(obj: unknown): unknown[] {
-		if (!obj || typeof obj !== "object") return [];
-		const record = obj as Record<string, unknown>;
-
-		// Direct path: props.pageProps.listData.articleList
-		const props = record.props as Record<string, unknown> | undefined;
-		const pageProps = props?.pageProps as Record<string, unknown> | undefined;
-		const listData = pageProps?.listData as Record<string, unknown> | undefined;
-		if (Array.isArray(listData?.articleList)) {
-			return listData.articleList;
-		}
-
-		// Also check articleList at current level
-		if (Array.isArray(record.articleList)) {
-			return record.articleList;
-		}
-
-		// Recurse into nested objects
-		for (const value of Object.values(record)) {
-			if (value && typeof value === "object" && !Array.isArray(value)) {
-				const result = this.findArticleList(value);
-				if (result.length > 0) return result;
-			}
-		}
-
-		return [];
-	}
-
 	private parseFromAnchors(html: string): ScrapedArticle[] {
 		const articles: ScrapedArticle[] = [];
 		const anchorPattern = /<a[^>]*href="(\/opinion\/editorial\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
@@ -333,7 +213,7 @@ export class ChosunScraper implements NewspaperScraper {
 			if (!title || articles.some((a) => a.url === url)) continue;
 
 			articles.push({
-				title: this.cleanTitle(title),
+				title: stripEditorialLabel(title),
 				url,
 				// anchor fallback has no preview text — degraded mode, null is acceptable
 				summary: null,
@@ -367,7 +247,7 @@ export class ChosunScraper implements NewspaperScraper {
 
 			articles.push({
 				// Google News appends the publisher name to every headline
-				title: this.cleanTitle(title).replace(/\s+-\s+조선일보$/, ""),
+				title: stripEditorialLabel(title).replace(/\s+-\s+조선일보$/, ""),
 				url,
 				// RSS fallback has no preview text — degraded mode, null is acceptable
 				summary: null,
@@ -377,12 +257,5 @@ export class ChosunScraper implements NewspaperScraper {
 		}
 
 		return articles;
-	}
-
-	private cleanTitle(title: string): string {
-		return title
-			.replace(/^\[사설\]\s*/, "")
-			.replace(/^\[칼럼\]\s*/, "")
-			.trim();
 	}
 }
