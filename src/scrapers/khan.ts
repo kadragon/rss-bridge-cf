@@ -53,7 +53,6 @@ export class KhanScraper implements NewspaperScraper {
 					url,
 					summary: null,
 					published_at: parseDate(),
-					image_url: null,
 				});
 			}
 		}
@@ -89,16 +88,11 @@ export class KhanScraper implements NewspaperScraper {
 		const urlDate = url.match(/\/article\/(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})/)?.slice(1);
 		const urlDateText = urlDate && `${urlDate.slice(0, 3).join("-")} ${urlDate.slice(3).join(":")}`;
 
-		// Image from <img src="...">
-		const imgMatch = html.match(/<img[^>]*src="([^"]+)"/);
-		const imageUrl = imgMatch ? imgMatch[1] : null;
-
 		return {
 			title,
 			url,
 			summary,
 			published_at: parseDate(dateText ?? urlDateText),
-			image_url: imageUrl,
 		};
 	}
 }

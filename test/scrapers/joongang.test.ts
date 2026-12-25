@@ -40,14 +40,12 @@ describe("JoongangScraper", () => {
 					url: "https://www.joongang.co.kr/article/123",
 					summary: null,
 					published_at: "2026-03-14T00:34:00+09:00",
-					image_url: "https://img.joongang.co.kr/photo1.jpg",
 				},
 				{
 					title: "두 번째 사설",
 					url: "https://www.joongang.co.kr/article/456",
 					summary: null,
 					published_at: "2026-03-14T01:00:00+09:00",
-					image_url: null,
 				},
 			]);
 		});
@@ -78,7 +76,6 @@ describe("JoongangScraper", () => {
 					url: "https://www.joongang.co.kr/article/789",
 					summary: null,
 					published_at: "2026-03-14T02:10:00+09:00",
-					image_url: "https://www.joongang.co.kr/photo789.jpg",
 				},
 			]);
 		});

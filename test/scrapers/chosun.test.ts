@@ -119,7 +119,6 @@ describe("ChosunScraper", () => {
 				url: "https://www.chosun.com/opinion/editorial/2026/04/25/ABCDEF/",
 				summary: "정부가 경제 위기에 대응하기 위한 새로운 정책을 발표했다.",
 				published_at: "2026-04-25T09:00:00+09:00",
-				image_url: "https://img.chosun.com/photo.jpg",
 			});
 		});
 
@@ -184,14 +183,12 @@ describe("ChosunScraper", () => {
 					url: "https://news.google.com/rss/articles/A?oc=5",
 					summary: null,
 					published_at: "2026-03-14T00:00:00+09:00",
-					image_url: null,
 				},
 				{
 					title: "A &amp; B '제목'",
 					url: "https://www.chosun.com/opinion/editorial/2026/03/14/B/",
 					summary: null,
 					published_at: "2026-03-14T01:00:00+09:00",
-					image_url: null,
 				},
 			]);
 		});
