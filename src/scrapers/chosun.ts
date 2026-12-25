@@ -90,19 +90,18 @@ export class ChosunScraper implements NewspaperScraper {
 	}
 
 	parseApi(json: unknown): ScrapedArticle[] {
-		const articles: ScrapedArticle[] = [];
-		if (!json || typeof json !== "object") return articles;
+		if (!json || typeof json !== "object") return [];
 
 		const data = json as ArcApiResponse;
-		const elements = data.content_elements ?? data.articles ?? data.data ?? [];
+		return this.parseArcArticles(data.content_elements ?? data.articles ?? data.data ?? []);
+	}
 
+	private parseArcArticles(elements: ArcArticle[]): ScrapedArticle[] {
+		const articles: ScrapedArticle[] = [];
 		for (const item of elements) {
 			const article = this.parseArcArticle(item);
-			if (article) {
-				articles.push(article);
-			}
+			if (article) articles.push(article);
 		}
-
 		return articles;
 	}
 
@@ -237,11 +236,7 @@ export class ChosunScraper implements NewspaperScraper {
 				const elements = data?.content_elements;
 
 				if (Array.isArray(elements) && elements.length > 0) {
-					const articles: ScrapedArticle[] = [];
-					for (const item of elements) {
-						const article = this.parseArcArticle(item as ArcArticle);
-						if (article) articles.push(article);
-					}
+					const articles = this.parseArcArticles(elements);
 					if (articles.length > 0) return articles;
 				}
 			}
@@ -284,11 +279,8 @@ export class ChosunScraper implements NewspaperScraper {
 
 		// Fallback: Arc content_elements
 		if (Array.isArray(record.content_elements)) {
-			for (const item of record.content_elements) {
-				const article = this.parseArcArticle(item as ArcArticle);
-				if (article) articles.push(article);
-			}
-			if (articles.length > 0) return articles;
+			const stories = this.parseArcArticles(record.content_elements);
+			if (stories.length > 0) return stories;
 		}
 
 		// Traverse nested objects

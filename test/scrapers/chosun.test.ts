@@ -105,6 +105,30 @@ describe("ChosunScraper", () => {
 			expect(scraper.parse(html).map((item) => item.summary)).toEqual([null, "본문 요약"]);
 		});
 
+		it("reads content_elements nested in Fusion.globalContent", () => {
+			const story = (title: string, path: string) => ({
+				headlines: { basic: title },
+				canonical_url: path,
+				description: { basic: "요약" },
+				display_date: "2026-04-25T00:00:00Z",
+			});
+			const feed = {
+				content_elements: [
+					story("칼럼", "/opinion/column/2026/04/25/A/"),
+					story("[사설] 제목", "/opinion/editorial/2026/04/25/B/"),
+				],
+			};
+			const html = `<script>Fusion.globalContent=${JSON.stringify({ feed })};</script>`;
+			expect(scraper.parse(html)).toMatchObject([
+				{
+					title: "제목",
+					url: "https://www.chosun.com/opinion/editorial/2026/04/25/B/",
+					summary: "요약",
+					published_at: "2026-04-25T09:00:00+09:00",
+				},
+			]);
+		});
+
 		it("returns empty for HTML with no editorial links", () => {
 			const html = "<html><body>Hello</body></html>";
 			const articles = scraper.parse(html);
