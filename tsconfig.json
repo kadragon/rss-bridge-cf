@@ -10,10 +10,7 @@
 		"outDir": "dist",
 		"isolatedModules": true,
 		"noEmit": true,
-		"forceConsistentCasingInFileNames": true,
-		"paths": {
-			"@/*": ["./src/*"]
-		}
+		"forceConsistentCasingInFileNames": true
 	},
 	"include": ["src/**/*.ts", "test/**/*.ts"],
 	"exclude": ["node_modules", "dist"]
