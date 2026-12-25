@@ -53,13 +53,9 @@ export function selectPendingSummaries(
 	return [...fresh, ...retry.slice(offset), ...retry.slice(0, offset)].slice(0, limit);
 }
 
-export function todayDateString(): string {
-	return toKstIso(new Date());
-}
-
 /** Treat local dates as KST and use the current KST time for missing or unparseable dates. */
 export function parseDate(dateStr?: string | null): string {
-	if (!dateStr) return todayDateString();
+	if (!dateStr) return toKstIso(new Date());
 
 	// "2026.03.14 00:34" or "2026-03-14 00:34" (no timezone → KST)
 	const localMatch = dateStr.match(
@@ -80,7 +76,7 @@ export function parseDate(dateStr?: string | null): string {
 	// RFC 2822 or ISO with timezone — parse normally then format as KST
 	const date = new Date(dateStr);
 	if (Number.isNaN(date.getTime())) {
-		return todayDateString();
+		return toKstIso(new Date());
 	}
 	return toKstIso(date);
 }
