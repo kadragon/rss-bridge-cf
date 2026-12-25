@@ -9,15 +9,11 @@ import type { Article } from "../../src/types";
 vi.mock("../../src/db/repository", () => ({ getAllArticlesForFeed: vi.fn() }));
 
 const article: Article = {
-	id: 1,
 	newspaper: "다모앙 뉴스",
 	title: "A < B & C\u0001 😀",
 	summary: "]]> 'quote'",
 	published_at: "2026-12-12T01:30:00+09:00",
 	url: "https://damoang.net/new/123",
-	scraped_at: "2026-12-12T02:00:00+09:00",
-	image_url: null,
-	removed_at: null,
 };
 const db = {} as D1Database;
 function request(suffix: string) {

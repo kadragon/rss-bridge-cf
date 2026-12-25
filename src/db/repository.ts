@@ -109,7 +109,7 @@ export async function storedSummaries(
 
 export async function getAllArticlesForFeed(
 	db: D1Database,
-	limit = 50,
+	limit: number,
 	source?: keyof typeof feedSources | "all",
 ): Promise<Article[]> {
 	const query =

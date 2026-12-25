@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { getPlatformProxy } from "wrangler";
 import {
 	applyScrapeResults,
+	getAllArticlesForFeed,
 	insertArticles,
 	insertUnstoredTitles,
 	storedSummaries,
@@ -218,5 +219,26 @@ describe("Scrape reconciliation", () => {
 			removed: 0,
 			restored: 0,
 		});
+	});
+
+	it("reads visible articles for each feed, newest first and within the limit", async () => {
+		const khan = "경향신문";
+		const { damoang } = feedSources;
+		const gone = article("gone", 1);
+		const kept = article("kept", 4);
+		await applyScrapeResults(db, name, [gone, kept]);
+		await applyScrapeResults(db, name, [kept]);
+		await insertArticles(db, khan, [article("old", 5, khan), article("new", 3, khan)]);
+		await insertArticles(db, damoang, [article("post", 2, damoang)]);
+		const titles = async (limit: number, source?: "all" | "khan" | "damoang") =>
+			(await getAllArticlesForFeed(db, limit, source)).map((row) => row.title);
+
+		expect(await titles(50, "all")).toEqual(["post", "new", "kept", "old"]);
+		expect(await titles(2, "all")).toEqual(["post", "new"]);
+		expect(await titles(50, "khan")).toEqual(["new", "old"]);
+		expect(await titles(1, "khan")).toEqual(["new"]);
+		expect(await titles(50, "damoang")).toEqual(["post"]);
+		expect(await titles(50)).toEqual(["new", "kept", "old"]);
+		expect(await titles(1)).toEqual(["new"]);
 	});
 });
