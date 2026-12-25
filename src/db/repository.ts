@@ -4,7 +4,11 @@ import type { ScrapedArticle } from "../scrapers/types";
 import type { Article } from "../types";
 
 /** Returns the number of new rows. Filling a missing summary is not counted. */
-export async function insertArticles(db: D1Database, articles: ScrapedArticle[]): Promise<number> {
+export async function insertArticles(
+	db: D1Database,
+	newspaper: string,
+	articles: ScrapedArticle[],
+): Promise<number> {
 	if (articles.length === 0) {
 		return 0;
 	}
@@ -19,7 +23,7 @@ export async function insertArticles(db: D1Database, articles: ScrapedArticle[])
 
 	const batch = articles.map((article) =>
 		statement.bind(
-			article.newspaper,
+			newspaper,
 			article.title,
 			article.url,
 			article.summary,
@@ -79,7 +83,7 @@ export async function insertUnstoredTitles(
 		seen.add(key);
 		return true;
 	});
-	return insertArticles(db, unstored);
+	return insertArticles(db, newspaper, unstored);
 }
 
 /**
@@ -224,7 +228,7 @@ export async function applyScrapeResults(
 	newspaper: string,
 	articles: ScrapedArticle[],
 ): Promise<{ inserted: number; removed: number; restored: number }> {
-	const inserted = await insertArticles(db, articles);
+	const inserted = await insertArticles(db, newspaper, articles);
 	const activeUrls = articles.map((a) => a.url);
 	const { removed, restored } = await markRemovedArticles(db, newspaper, activeUrls);
 	const copies = articles.length > 0 ? await removeFallbackCopies(db, newspaper) : 0;

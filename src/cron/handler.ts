@@ -44,8 +44,8 @@ async function collectNewspaper(db: D1Database, scraper: NewspaperScraper) {
 	return applyScrapeResults(db, scraper.name, articles);
 }
 
-async function insertOnly(db: D1Database, articles: ScrapedArticle[]) {
-	const inserted = await insertArticles(db, articles);
+async function insertOnly(db: D1Database, newspaper: string, articles: ScrapedArticle[]) {
+	const inserted = await insertArticles(db, newspaper, articles);
 	return { inserted, removed: 0, restored: 0 };
 }
 
@@ -59,7 +59,7 @@ async function collectDamoang(db: D1Database, scraper: DamoangScraper) {
 		);
 		await scraper.fetchContent(articles, stored);
 	}
-	return insertOnly(db, articles);
+	return insertOnly(db, scraper.name, articles);
 }
 
 function collectionJobs(db: D1Database) {
@@ -72,7 +72,7 @@ function collectionJobs(db: D1Database) {
 		{ name: damoang.name, run: () => collectDamoang(db, damoang) },
 		...getPublicScrapers().map((scraper) => ({
 			name: scraper.name,
-			run: async () => insertOnly(db, await scraper.scrape()),
+			run: async () => insertOnly(db, scraper.name, await scraper.scrape()),
 		})),
 	];
 }

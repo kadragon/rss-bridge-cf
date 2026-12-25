@@ -28,7 +28,6 @@ describe("JoongangScraper", () => {
 			const articles = scraper.parse(html);
 			expect(articles).toHaveLength(2);
 			expect(articles[0].title).toBe("첫 번째 사설");
-			expect(articles[0].newspaper).toBe("중앙일보");
 			expect(articles[1].title).toBe("두 번째 사설");
 		});
 
@@ -55,7 +54,6 @@ describe("JoongangScraper", () => {
 			`;
 			expect(scraper.parse(html)).toEqual([
 				{
-					newspaper: "중앙일보",
 					title: "카드 기사 제목",
 					url: "https://www.joongang.co.kr/article/789",
 					summary: "카드 요약",

@@ -45,7 +45,6 @@ describe("HaniScraper", () => {
 
 			const articles = scraper.parse(html);
 			expect(articles).toHaveLength(2);
-			expect(articles[0].newspaper).toBe("한겨레");
 			expect(articles[0].title).toBe("사설 제목 1");
 			expect(articles[0].url).toContain("hani.co.kr");
 			expect(articles[0].summary).toBe("요약 내용");
@@ -113,7 +112,6 @@ describe("HaniScraper", () => {
 			expect(articles).toHaveLength(2);
 			expect(articles[0].url).toBe("https://www.hani.co.kr/arti/opinion/editorial/33333.html");
 			expect(articles[1].url).toBe("https://www.hani.co.kr/arti/opinion/editorial/44444.html");
-			expect(articles[0].newspaper).toBe("한겨레");
 		});
 
 		it("returns empty for HTML with no editorial links", () => {

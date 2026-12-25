@@ -49,7 +49,6 @@ export class KhanScraper implements NewspaperScraper {
 
 			if (title?.includes("[사설]") && !articles.some((a) => a.url === url)) {
 				articles.push({
-					newspaper: this.name,
 					title: title.replace(/^\[사설\]\s*/, "").trim(),
 					url,
 					summary: null,
@@ -96,7 +95,6 @@ export class KhanScraper implements NewspaperScraper {
 		const imageUrl = imgMatch ? imgMatch[1] : null;
 
 		return {
-			newspaper: this.name,
 			title,
 			url,
 			summary,

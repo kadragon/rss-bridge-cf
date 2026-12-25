@@ -32,7 +32,6 @@ describe("ChosunScraper", () => {
 			expect(articles).toHaveLength(1);
 			expect(articles[0].title).toBe("사설 제목 1");
 			expect(articles[0].url).toContain("chosun.com");
-			expect(articles[0].newspaper).toBe("조선일보");
 			expect(articles[0].summary).toBe("요약 내용");
 		});
 
@@ -222,7 +221,6 @@ describe("ChosunScraper", () => {
 			await expect(scraper.scrape()).rejects.toThrow("No editorials");
 			expect(await scraper.scrapeFallback()).toEqual([
 				{
-					newspaper: "조선일보",
 					title: "첫 제목",
 					url: "https://news.google.com/rss/articles/A?oc=5",
 					summary: null,
@@ -230,7 +228,6 @@ describe("ChosunScraper", () => {
 					image_url: null,
 				},
 				{
-					newspaper: "조선일보",
 					title: "A &amp; B '제목'",
 					url: "https://www.chosun.com/opinion/editorial/2026/03/14/B/",
 					summary: null,

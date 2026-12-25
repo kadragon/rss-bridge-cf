@@ -120,7 +120,6 @@ export class ChosunScraper implements NewspaperScraper {
 		const imageUrl = item.promo_items?.basic?.url ?? null;
 
 		return {
-			newspaper: this.name,
 			title: this.cleanTitle(title),
 			url,
 			summary: summary ? summary.slice(0, 200) : null,
@@ -266,7 +265,6 @@ export class ChosunScraper implements NewspaperScraper {
 				const fullUrl = (url as string).startsWith("http") ? url : `${CHOSUN_BASE}${url}`;
 
 				articles.push({
-					newspaper: this.name,
 					title: this.cleanTitle(title),
 					url: fullUrl,
 					summary: toPlainSummary(prologue),
@@ -335,7 +333,6 @@ export class ChosunScraper implements NewspaperScraper {
 			if (!title || articles.some((a) => a.url === url)) continue;
 
 			articles.push({
-				newspaper: this.name,
 				title: this.cleanTitle(title),
 				url,
 				// anchor fallback has no preview text — degraded mode, null is acceptable
@@ -369,7 +366,6 @@ export class ChosunScraper implements NewspaperScraper {
 			if (articles.some((a) => a.url === url)) continue;
 
 			articles.push({
-				newspaper: this.name,
 				// Google News appends the publisher name to every headline
 				title: this.cleanTitle(title).replace(/\s+-\s+조선일보$/, ""),
 				url,

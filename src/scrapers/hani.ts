@@ -124,7 +124,6 @@ export class HaniScraper implements NewspaperScraper {
 		const imageUrl = item.thumbnail ?? null;
 
 		return {
-			newspaper: this.name,
 			title,
 			url,
 			summary,
@@ -163,7 +162,6 @@ export class HaniScraper implements NewspaperScraper {
 			const context = this.extractContext(listItem);
 
 			articles.push({
-				newspaper: this.name,
 				title,
 				url,
 				summary: context.summary,

@@ -31,7 +31,6 @@ export class DongaScraper implements NewspaperScraper {
 		const cleanTitle = title.replace(/^\[사설\]\s*/, "").trim();
 
 		return {
-			newspaper: this.name,
 			title: cleanTitle || title,
 			url: link,
 			summary: toPlainSummary(description ?? undefined),

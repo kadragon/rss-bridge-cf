@@ -69,7 +69,6 @@ export class JoongangScraper implements NewspaperScraper {
 		if (!title || !url) return null;
 
 		return {
-			newspaper: this.name,
 			title,
 			url,
 			summary: this.extractSummary(html),
