@@ -86,7 +86,10 @@ export class KhanScraper implements NewspaperScraper {
 		// Date from <p class="date">
 		const dateMatch = html.match(/<p[^>]*class="date"[^>]*>([\s\S]*?)<\/p>/);
 		const dateText =
-			dateMatch && cleanText(dateMatch[1]).match(/\d{4}\.\d{2}\.\d{2}\s+\d{2}:\d{2}/);
+			dateMatch && cleanText(dateMatch[1]).match(/\d{4}\.\d{2}\.\d{2}\s+\d{2}:\d{2}/)?.[0];
+		// Recent items show a relative date ("14시간 전"); the article number starts with YYYYMMDDHHMM
+		const urlDate = url.match(/\/article\/(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})/)?.slice(1);
+		const urlDateText = urlDate && `${urlDate.slice(0, 3).join("-")} ${urlDate.slice(3).join(":")}`;
 
 		// Image from <img src="...">
 		const imgMatch = html.match(/<img[^>]*src="([^"]+)"/);
@@ -97,7 +100,7 @@ export class KhanScraper implements NewspaperScraper {
 			title,
 			url,
 			summary,
-			published_at: parseDate(dateText?.[0].replace(/\s+/, " ")),
+			published_at: parseDate(dateText ?? urlDateText),
 			image_url: imageUrl,
 		};
 	}
