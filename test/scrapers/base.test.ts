@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { decodeEntities, parseDate, stripHtmlTags, toKstIso } from "../../src/scrapers/base";
+import {
+	decodeEntities,
+	parseDate,
+	stripEditorialLabel,
+	stripHtmlTags,
+	toKstIso,
+} from "../../src/scrapers/base";
 
 describe("parseDate", () => {
 	it("parses YYYY.MM.DD HH:MM as KST", () => {
@@ -88,6 +94,18 @@ describe("decodeEntities", () => {
 
 	it("replaces out-of-range numeric entities instead of throwing", () => {
 		expect(decodeEntities("a&#1114112;b&#x110000;c")).toBe("a\ufffdb\ufffdc");
+	});
+});
+
+describe("stripEditorialLabel", () => {
+	it.each([
+		["[사설] 제목", "제목"],
+		["[사설]제목 ", "제목"],
+		["제목 [사설] 인용", "제목 [사설] 인용"],
+		["사설 구급차", "사설 구급차"],
+		["[사설]", ""],
+	])("turns %j into %j", (title, expected) => {
+		expect(stripEditorialLabel(title)).toBe(expected);
 	});
 });
 

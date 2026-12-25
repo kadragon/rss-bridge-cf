@@ -1,6 +1,6 @@
 import { newspaperSources } from "../feeds";
 import { parseRssItems } from "../parsers/rss";
-import { cleanText, fetchWithRetry, parseDate } from "./base";
+import { cleanText, fetchWithRetry, parseDate, stripEditorialLabel } from "./base";
 import type { NewspaperScraper, ScrapedArticle } from "./types";
 
 const CHOSUN_BASE = "https://www.chosun.com";
@@ -116,7 +116,7 @@ export class ChosunScraper implements NewspaperScraper {
 		const imageUrl = item.promo_items?.basic?.url ?? null;
 
 		return {
-			title: this.cleanTitle(title),
+			title: stripEditorialLabel(title),
 			url,
 			summary: summary ? summary.slice(0, 200) : null,
 			published_at: parseDate(dateStr),
@@ -213,7 +213,7 @@ export class ChosunScraper implements NewspaperScraper {
 			if (!title || articles.some((a) => a.url === url)) continue;
 
 			articles.push({
-				title: this.cleanTitle(title),
+				title: stripEditorialLabel(title),
 				url,
 				// anchor fallback has no preview text — degraded mode, null is acceptable
 				summary: null,
@@ -247,7 +247,7 @@ export class ChosunScraper implements NewspaperScraper {
 
 			articles.push({
 				// Google News appends the publisher name to every headline
-				title: this.cleanTitle(title).replace(/\s+-\s+조선일보$/, ""),
+				title: stripEditorialLabel(title).replace(/\s+-\s+조선일보$/, ""),
 				url,
 				// RSS fallback has no preview text — degraded mode, null is acceptable
 				summary: null,
@@ -257,12 +257,5 @@ export class ChosunScraper implements NewspaperScraper {
 		}
 
 		return articles;
-	}
-
-	private cleanTitle(title: string): string {
-		return title
-			.replace(/^\[사설\]\s*/, "")
-			.replace(/^\[칼럼\]\s*/, "")
-			.trim();
 	}
 }
