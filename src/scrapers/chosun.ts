@@ -1,6 +1,6 @@
 import { newspaperSources } from "../feeds";
 import { parseRssItems } from "../parsers/rss";
-import { cleanText, fetchWithRetry, parseDate, stripEditorialLabel } from "./base";
+import { fetchWithRetry, parseDate, stripEditorialLabel } from "./base";
 import type { NewspaperScraper, ScrapedArticle } from "./types";
 
 const CHOSUN_BASE = "https://www.chosun.com";
@@ -49,7 +49,7 @@ export class ChosunScraper implements NewspaperScraper {
 		});
 		if (apiArticles.length > 0) return apiArticles;
 
-		// HTML page with cached story feeds or links
+		// HTML page with cached story feeds
 		const pageArticles = await this.tryListing("editorial page", async () => {
 			const response = await fetchWithRetry(EDITORIAL_PAGE_URL);
 			return this.parse(await response.text());
@@ -126,8 +126,7 @@ export class ChosunScraper implements NewspaperScraper {
 
 	parse(html: string): ScrapedArticle[] {
 		// The page renders its list from the story feeds cached in a script
-		const cached = this.extractFromContentCache(this.extractFusionContentCache(html));
-		return cached.length > 0 ? cached : this.parseFromAnchors(html);
+		return this.extractFromContentCache(this.extractFusionContentCache(html));
 	}
 
 	private extractFusionContentCache(html: string): unknown | null {
@@ -198,31 +197,6 @@ export class ChosunScraper implements NewspaperScraper {
 		}
 
 		return [];
-	}
-
-	private parseFromAnchors(html: string): ScrapedArticle[] {
-		const articles: ScrapedArticle[] = [];
-		const anchorPattern = /<a[^>]*href="(\/opinion\/editorial\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
-		let match: RegExpExecArray | null;
-
-		while ((match = anchorPattern.exec(html)) !== null) {
-			const url = `${CHOSUN_BASE}${match[1]}`;
-			const innerHtml = match[2];
-			const title = cleanText(innerHtml).trim();
-
-			if (!title || articles.some((a) => a.url === url)) continue;
-
-			articles.push({
-				title: stripEditorialLabel(title),
-				url,
-				// anchor fallback has no preview text — degraded mode, null is acceptable
-				summary: null,
-				published_at: parseDate(),
-				image_url: null,
-			});
-		}
-
-		return articles;
 	}
 
 	private parseGoogleRss(xml: string): ScrapedArticle[] {
