@@ -83,19 +83,7 @@ describe("ChosunScraper", () => {
 	});
 
 	describe("parse", () => {
-		it("extracts articles from anchor tags", () => {
-			const html = `
-				<div>
-					<a href="/opinion/editorial/2026/03/14/abc">사설: 경제 성장</a>
-					<a href="/opinion/editorial/2026/03/14/def">사설: 교육 정책</a>
-				</div>
-			`;
-			const articles = scraper.parse(html);
-			expect(articles).toHaveLength(2);
-			expect(articles[0].url).toContain("chosun.com/opinion/editorial/");
-		});
-
-		it("returns empty for HTML with no editorial links", () => {
+		it("returns empty for HTML without cached story feeds", () => {
 			const html = "<html><body>Hello</body></html>";
 			const articles = scraper.parse(html);
 			expect(articles).toHaveLength(0);

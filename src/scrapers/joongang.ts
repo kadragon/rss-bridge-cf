@@ -71,7 +71,8 @@ export class JoongangScraper implements NewspaperScraper {
 		return {
 			title,
 			url,
-			summary: this.extractSummary(html),
+			// The listing shows no summary text; previews fill it later
+			summary: null,
 			published_at: this.extractDate(html),
 			image_url: this.extractImage(html),
 		};
@@ -84,51 +85,16 @@ export class JoongangScraper implements NewspaperScraper {
 		return `${this.origin}${rawUrl.startsWith("/") ? "" : "/"}${rawUrl}`;
 	}
 
-	private extractSummary(html: string): string | null {
-		// Try .ab_summary or .lead or p tag with summary-like class
-		const summaryMatch =
-			html.match(/<p[^>]*class="[^"]*(?:ab_summary|lead|summary)[^"]*"[^>]*>([\s\S]*?)<\/p>/) ||
-			html.match(/<p[^>]*class="[^"]*standfirst[^"]*"[^>]*>([\s\S]*?)<\/p>/);
-
-		if (summaryMatch) {
-			const text = cleanText(summaryMatch[1]);
-			return text || null;
-		}
-
-		return null;
-	}
-
 	private extractDate(html: string): string {
 		// <p class="date">2026.03.14 00:34</p>
-		const dateTagMatch = html.match(
+		const date = html.match(
 			/<p[^>]*class="[^"]*date[^"]*"[^>]*>\s*(\d{4}\.\d{2}\.\d{2}\s+\d{2}:\d{2})\s*<\/p>/,
 		);
-		if (dateTagMatch) {
-			return parseDate(dateTagMatch[1].replace(/\./g, "-"));
-		}
-
-		// datetime attribute
-		const datetimeMatch = html.match(/datetime="([^"]*)"/);
-		if (datetimeMatch) {
-			return parseDate(datetimeMatch[1]);
-		}
-
-		// Fallback: visible text date pattern (not inside URLs/attributes)
-		const textDateMatch = html.match(/>(\d{4}[.-]\d{2}[.-]\d{2}\s+\d{2}:\d{2})</);
-		return parseDate(textDateMatch?.[1].replace(/\./g, "-"));
+		return parseDate(date?.[1]);
 	}
 
 	private extractImage(html: string): string | null {
-		const imgMatch = html.match(/<img[^>]*src="([^"]*)"/) || html.match(/data-src="([^"]*)"/);
-
-		if (imgMatch) {
-			const src = imgMatch[1];
-			if (src.startsWith("http")) {
-				return src;
-			}
-			return `${this.origin}${src.startsWith("/") ? "" : "/"}${src}`;
-		}
-
-		return null;
+		const image = html.match(/<img[^>]*src="([^"]*)"/);
+		return image ? this.resolveUrl(image[1]) : null;
 	}
 }

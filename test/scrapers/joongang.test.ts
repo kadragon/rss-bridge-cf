@@ -12,23 +12,44 @@ describe("JoongangScraper", () => {
 		it("extracts articles from story_list ul with li items", () => {
 			const html = `
 				<ul class="story_list">
-					<li>
-						<h2 class="headline"><a href="/article/123">첫 번째 사설</a></h2>
-						<p class="ab_summary">요약 내용 1</p>
-						<p class="date">2026.03.14 00:34</p>
-						<img src="https://img.joongang.co.kr/photo1.jpg" />
+					<li class="card">
+						<figure class="card_image"><a href="https://www.joongang.co.kr/article/123">
+							<img loading="lazy" src="https://img.joongang.co.kr/photo1.jpg" alt="첫 번째 사설">
+						</a></figure>
+						<div class="card_body">
+							<strong class="title">사설</strong>
+							<h2 class="headline">
+								<a href="https://www.joongang.co.kr/article/123">첫 번째 사설</a>
+							</h2>
+							<p class="description">
+							</p>
+							<div class="meta"><p class="date">2026.03.14 00:34</p></div>
+						</div>
 					</li>
-					<li>
-						<h2 class="headline"><a href="/article/456">두 번째 사설</a></h2>
-						<p class="ab_summary">요약 내용 2</p>
-						<p class="date">2026.03.14 01:00</p>
+					<li class="card">
+						<div class="card_body">
+							<h2 class="headline"><a href="https://www.joongang.co.kr/article/456">두 번째 사설</a></h2>
+							<div class="meta"><p class="date">2026.03.14 01:00</p></div>
+						</div>
 					</li>
 				</ul>
 			`;
-			const articles = scraper.parse(html);
-			expect(articles).toHaveLength(2);
-			expect(articles[0].title).toBe("첫 번째 사설");
-			expect(articles[1].title).toBe("두 번째 사설");
+			expect(scraper.parse(html)).toEqual([
+				{
+					title: "첫 번째 사설",
+					url: "https://www.joongang.co.kr/article/123",
+					summary: null,
+					published_at: "2026-03-14T00:34:00+09:00",
+					image_url: "https://img.joongang.co.kr/photo1.jpg",
+				},
+				{
+					title: "두 번째 사설",
+					url: "https://www.joongang.co.kr/article/456",
+					summary: null,
+					published_at: "2026-03-14T01:00:00+09:00",
+					image_url: null,
+				},
+			]);
 		});
 
 		it("returns empty when story_list exists but no headline match", () => {
@@ -47,7 +68,6 @@ describe("JoongangScraper", () => {
 			const html = `
 				<div class="card">
 					<a href="/article/789">카드 기사 제목</a>
-					<p class="lead">카드 요약</p>
 					<p class="date">2026.03.14 02:10</p>
 					<img src="/photo789.jpg" />
 				</div></div>
@@ -56,7 +76,7 @@ describe("JoongangScraper", () => {
 				{
 					title: "카드 기사 제목",
 					url: "https://www.joongang.co.kr/article/789",
-					summary: "카드 요약",
+					summary: null,
 					published_at: "2026-03-14T02:10:00+09:00",
 					image_url: "https://www.joongang.co.kr/photo789.jpg",
 				},
@@ -80,20 +100,6 @@ describe("JoongangScraper", () => {
 			const articles = scraper.parse(html);
 			expect(articles).toHaveLength(1);
 			expect(articles[0].url).toBe("https://www.joongang.co.kr/article/123");
-		});
-
-		it("extracts summary from ab_summary class", () => {
-			const html = `
-				<ul class="story_list">
-					<li>
-						<h2 class="headline"><a href="/article/100">제목</a></h2>
-						<p class="ab_summary">이것은 요약입니다</p>
-					</li>
-				</ul>
-			`;
-			const articles = scraper.parse(html);
-			expect(articles).toHaveLength(1);
-			expect(articles[0].summary).toBe("이것은 요약입니다");
 		});
 
 		it("extracts date from date class paragraph", () => {
