@@ -48,7 +48,6 @@ describe("Damoang News", () => {
 	it("normalizes JSON and RSS links and dates and removes duplicate posts", () => {
 		const expected = [
 			{
-				newspaper: "다모앙 뉴스",
 				title: "News & more",
 				url: "https://damoang.net/new/123",
 				published_at: "2026-12-12T01:30:00+09:00",

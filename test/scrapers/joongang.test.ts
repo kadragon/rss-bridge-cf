@@ -28,7 +28,6 @@ describe("JoongangScraper", () => {
 			const articles = scraper.parse(html);
 			expect(articles).toHaveLength(2);
 			expect(articles[0].title).toBe("첫 번째 사설");
-			expect(articles[0].newspaper).toBe("중앙일보");
 			expect(articles[1].title).toBe("두 번째 사설");
 		});
 
@@ -48,12 +47,20 @@ describe("JoongangScraper", () => {
 			const html = `
 				<div class="card">
 					<a href="/article/789">카드 기사 제목</a>
+					<p class="lead">카드 요약</p>
+					<p class="date">2026.03.14 02:10</p>
+					<img src="/photo789.jpg" />
 				</div></div>
 			`;
-			const articles = scraper.parse(html);
-			expect(articles).toHaveLength(1);
-			expect(articles[0].title).toBe("카드 기사 제목");
-			expect(articles[0].newspaper).toBe("중앙일보");
+			expect(scraper.parse(html)).toEqual([
+				{
+					title: "카드 기사 제목",
+					url: "https://www.joongang.co.kr/article/789",
+					summary: "카드 요약",
+					published_at: "2026-03-14T02:10:00+09:00",
+					image_url: "https://www.joongang.co.kr/photo789.jpg",
+				},
+			]);
 		});
 
 		it("returns empty for HTML with no matches", () => {

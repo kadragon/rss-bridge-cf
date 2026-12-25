@@ -16,7 +16,6 @@ const name = "한겨레";
 
 function article(id: string, ageHours = 1, newspaper = name): ScrapedArticle {
 	return {
-		newspaper,
 		title: id,
 		url: `https://example.org/${newspaper}/${id}`,
 		summary: null,
@@ -87,11 +86,11 @@ describe("Scrape reconciliation", () => {
 	it("counts new rows but not filled summaries as inserted", async () => {
 		const known = article("known");
 		const fresh = article("fresh");
-		expect(await insertArticles(db, [known])).toBe(1);
+		expect(await insertArticles(db, name, [known])).toBe(1);
 
 		const listing = [{ ...known, summary: "요약" }, fresh, fresh];
 
-		expect(await insertArticles(db, listing)).toBe(1);
+		expect(await insertArticles(db, name, listing)).toBe(1);
 		expect(await storedSummaries(db, name, [known.url, fresh.url])).toEqual(
 			new Map([
 				[known.url, true],
@@ -102,11 +101,11 @@ describe("Scrape reconciliation", () => {
 
 	it("repairs a newspaper summary stored as an empty string", async () => {
 		const empty = { ...article("empty"), summary: "" };
-		await insertArticles(db, [empty]);
+		await insertArticles(db, name, [empty]);
 		expect(await storedSummaries(db, name, [empty.url])).toEqual(new Map([[empty.url, false]]));
 
-		await insertArticles(db, [{ ...empty, summary: "요약" }]);
-		await insertArticles(db, [{ ...empty, summary: "다른 요약" }]);
+		await insertArticles(db, name, [{ ...empty, summary: "요약" }]);
+		await insertArticles(db, name, [{ ...empty, summary: "다른 요약" }]);
 
 		const row = await db.prepare("SELECT summary FROM articles").first<{ summary: string }>();
 		expect(row?.summary).toBe("요약");
@@ -114,8 +113,8 @@ describe("Scrape reconciliation", () => {
 
 	it("keeps the empty text of an image-only Damoang post as fetched", async () => {
 		const post = article("image", 1, feedSources.damoang);
-		await insertArticles(db, [post]);
-		await insertArticles(db, [{ ...post, summary: "" }]);
+		await insertArticles(db, feedSources.damoang, [post]);
+		await insertArticles(db, feedSources.damoang, [{ ...post, summary: "" }]);
 
 		expect(await storedSummaries(db, feedSources.damoang, [post.url])).toEqual(
 			new Map([[post.url, true]]),

@@ -32,7 +32,6 @@ describe("ChosunScraper", () => {
 			expect(articles).toHaveLength(1);
 			expect(articles[0].title).toBe("사설 제목 1");
 			expect(articles[0].url).toContain("chosun.com");
-			expect(articles[0].newspaper).toBe("조선일보");
 			expect(articles[0].summary).toBe("요약 내용");
 		});
 
@@ -103,6 +102,30 @@ describe("ChosunScraper", () => {
 			];
 			const html = `<script id="__NEXT_DATA__">${JSON.stringify({ articleList })}</script>`;
 			expect(scraper.parse(html).map((item) => item.summary)).toEqual([null, "본문 요약"]);
+		});
+
+		it("reads content_elements nested in Fusion.globalContent", () => {
+			const story = (title: string, path: string) => ({
+				headlines: { basic: title },
+				canonical_url: path,
+				description: { basic: "요약" },
+				display_date: "2026-04-25T00:00:00Z",
+			});
+			const feed = {
+				content_elements: [
+					story("칼럼", "/opinion/column/2026/04/25/A/"),
+					story("[사설] 제목", "/opinion/editorial/2026/04/25/B/"),
+				],
+			};
+			const html = `<script>Fusion.globalContent=${JSON.stringify({ feed })};</script>`;
+			expect(scraper.parse(html)).toMatchObject([
+				{
+					title: "제목",
+					url: "https://www.chosun.com/opinion/editorial/2026/04/25/B/",
+					summary: "요약",
+					published_at: "2026-04-25T09:00:00+09:00",
+				},
+			]);
 		});
 
 		it("returns empty for HTML with no editorial links", () => {
@@ -198,7 +221,6 @@ describe("ChosunScraper", () => {
 			await expect(scraper.scrape()).rejects.toThrow("No editorials");
 			expect(await scraper.scrapeFallback()).toEqual([
 				{
-					newspaper: "조선일보",
 					title: "첫 제목",
 					url: "https://news.google.com/rss/articles/A?oc=5",
 					summary: null,
@@ -206,7 +228,6 @@ describe("ChosunScraper", () => {
 					image_url: null,
 				},
 				{
-					newspaper: "조선일보",
 					title: "A &amp; B '제목'",
 					url: "https://www.chosun.com/opinion/editorial/2026/03/14/B/",
 					summary: null,

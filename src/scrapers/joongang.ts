@@ -53,59 +53,27 @@ export class JoongangScraper implements NewspaperScraper {
 		const headlineMatch = liHtml.match(
 			/<h2[^>]*class="[^"]*headline[^"]*"[^>]*>\s*<a[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/,
 		);
-
-		if (!headlineMatch) {
-			return null;
-		}
-
-		const rawUrl = headlineMatch[1];
-		const title = cleanText(headlineMatch[2]);
-		const url = this.resolveUrl(rawUrl);
-
-		if (!title || !url) {
-			return null;
-		}
-
-		const summary = this.extractSummary(liHtml);
-		const publishedAt = this.extractDate(liHtml);
-		const imageUrl = this.extractImage(liHtml);
-
-		return {
-			newspaper: this.name,
-			title,
-			url,
-			summary,
-			published_at: publishedAt,
-			image_url: imageUrl,
-		};
+		return this.toArticle(liHtml, headlineMatch);
 	}
 
 	private parseCardItem(cardHtml: string): ScrapedArticle | null {
-		const linkMatch = cardHtml.match(/<a[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/);
+		return this.toArticle(cardHtml, cardHtml.match(/<a[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/));
+	}
 
-		if (!linkMatch) {
-			return null;
-		}
+	/** Reads one entry whose link match holds the URL and the title markup. */
+	private toArticle(html: string, link: RegExpMatchArray | null): ScrapedArticle | null {
+		if (!link) return null;
 
-		const rawUrl = linkMatch[1];
-		const title = cleanText(linkMatch[2]);
-		const url = this.resolveUrl(rawUrl);
-
-		if (!title || !url) {
-			return null;
-		}
-
-		const summary = this.extractSummary(cardHtml);
-		const publishedAt = this.extractDate(cardHtml);
-		const imageUrl = this.extractImage(cardHtml);
+		const title = cleanText(link[2]);
+		const url = this.resolveUrl(link[1]);
+		if (!title || !url) return null;
 
 		return {
-			newspaper: this.name,
 			title,
 			url,
-			summary,
-			published_at: publishedAt,
-			image_url: imageUrl,
+			summary: this.extractSummary(html),
+			published_at: this.extractDate(html),
+			image_url: this.extractImage(html),
 		};
 	}
 

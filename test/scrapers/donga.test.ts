@@ -53,11 +53,6 @@ describe("DongaScraper", () => {
 		expect(articles[0].summary).toContain("경제 위기");
 	});
 
-	it("sets newspaper field", () => {
-		const articles = scraper.parse(sampleRss);
-		expect(articles[0].newspaper).toBe("동아일보");
-	});
-
 	it("parses published_at as ISO date", () => {
 		const articles = scraper.parse(sampleRss);
 		expect(articles[0].published_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);

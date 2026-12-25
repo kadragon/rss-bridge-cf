@@ -90,19 +90,18 @@ export class ChosunScraper implements NewspaperScraper {
 	}
 
 	parseApi(json: unknown): ScrapedArticle[] {
-		const articles: ScrapedArticle[] = [];
-		if (!json || typeof json !== "object") return articles;
+		if (!json || typeof json !== "object") return [];
 
 		const data = json as ArcApiResponse;
-		const elements = data.content_elements ?? data.articles ?? data.data ?? [];
+		return this.parseArcArticles(data.content_elements ?? data.articles ?? data.data ?? []);
+	}
 
+	private parseArcArticles(elements: ArcArticle[]): ScrapedArticle[] {
+		const articles: ScrapedArticle[] = [];
 		for (const item of elements) {
 			const article = this.parseArcArticle(item);
-			if (article) {
-				articles.push(article);
-			}
+			if (article) articles.push(article);
 		}
-
 		return articles;
 	}
 
@@ -121,7 +120,6 @@ export class ChosunScraper implements NewspaperScraper {
 		const imageUrl = item.promo_items?.basic?.url ?? null;
 
 		return {
-			newspaper: this.name,
 			title: this.cleanTitle(title),
 			url,
 			summary: summary ? summary.slice(0, 200) : null,
@@ -237,11 +235,7 @@ export class ChosunScraper implements NewspaperScraper {
 				const elements = data?.content_elements;
 
 				if (Array.isArray(elements) && elements.length > 0) {
-					const articles: ScrapedArticle[] = [];
-					for (const item of elements) {
-						const article = this.parseArcArticle(item as ArcArticle);
-						if (article) articles.push(article);
-					}
+					const articles = this.parseArcArticles(elements);
 					if (articles.length > 0) return articles;
 				}
 			}
@@ -271,7 +265,6 @@ export class ChosunScraper implements NewspaperScraper {
 				const fullUrl = (url as string).startsWith("http") ? url : `${CHOSUN_BASE}${url}`;
 
 				articles.push({
-					newspaper: this.name,
 					title: this.cleanTitle(title),
 					url: fullUrl,
 					summary: toPlainSummary(prologue),
@@ -284,11 +277,8 @@ export class ChosunScraper implements NewspaperScraper {
 
 		// Fallback: Arc content_elements
 		if (Array.isArray(record.content_elements)) {
-			for (const item of record.content_elements) {
-				const article = this.parseArcArticle(item as ArcArticle);
-				if (article) articles.push(article);
-			}
-			if (articles.length > 0) return articles;
+			const stories = this.parseArcArticles(record.content_elements);
+			if (stories.length > 0) return stories;
 		}
 
 		// Traverse nested objects
@@ -343,7 +333,6 @@ export class ChosunScraper implements NewspaperScraper {
 			if (!title || articles.some((a) => a.url === url)) continue;
 
 			articles.push({
-				newspaper: this.name,
 				title: this.cleanTitle(title),
 				url,
 				// anchor fallback has no preview text — degraded mode, null is acceptable
@@ -377,7 +366,6 @@ export class ChosunScraper implements NewspaperScraper {
 			if (articles.some((a) => a.url === url)) continue;
 
 			articles.push({
-				newspaper: this.name,
 				// Google News appends the publisher name to every headline
 				title: this.cleanTitle(title).replace(/\s+-\s+조선일보$/, ""),
 				url,

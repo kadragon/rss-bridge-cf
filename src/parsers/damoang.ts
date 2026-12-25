@@ -1,4 +1,3 @@
-import { feedSources } from "../feeds";
 import { cleanText, decodeEntities, toKstIso } from "../scrapers/base";
 import type { ScrapedArticle } from "../scrapers/types";
 
@@ -41,7 +40,6 @@ function addPost(
 	const date = new Date(created);
 	if (!Number.isFinite(date.getTime())) return;
 	articles.set(id, {
-		newspaper: feedSources.damoang,
 		title: title.trim(),
 		url: `https://damoang.net/new/${id}`,
 		published_at: toKstIso(date),

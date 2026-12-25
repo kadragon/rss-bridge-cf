@@ -1,5 +1,4 @@
 export interface ScrapedArticle {
-	newspaper: string;
 	title: string;
 	url: string;
 	summary: string | null;
@@ -8,6 +7,7 @@ export interface ScrapedArticle {
 }
 
 export interface SourceScraper {
+	/** Stored with every article that the scraper returns. */
 	readonly name: string;
 	scrape(): Promise<ScrapedArticle[]>;
 }

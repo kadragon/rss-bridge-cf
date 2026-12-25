@@ -65,7 +65,6 @@ async function nars(): Promise<ScrapedArticle[]> {
 		if (!title || !url || !published_at) return [];
 		return [
 			{
-				newspaper: feedSources.nars,
 				title,
 				url,
 				published_at,
@@ -109,7 +108,6 @@ async function ccourt(): Promise<ScrapedArticle[]> {
 		if (!id || !name || !published_at) return [];
 		return [
 			{
-				newspaper: feedSources.ccourt,
 				title: `${id} ${name}`,
 				url: `https://ecourt.ccourt.go.kr/main/guide/view/caseAsk.do?eventNo=${encodeURIComponent(id)}`,
 				published_at,
@@ -137,7 +135,6 @@ async function scourt(): Promise<ScrapedArticle[]> {
 		if (!Number.isSafeInteger(id) || !name || !number || !published_at) return [];
 		return [
 			{
-				newspaper: feedSources.scourt,
 				title: `${number} ${name}`,
 				url: `https://library.scourt.go.kr/search/judg/judgDetail?seqNo=${id}&kindCode=2&langCode=`,
 				published_at,
