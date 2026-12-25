@@ -1,5 +1,5 @@
 import { feedSources } from "../feeds";
-import { decodeEntities, fetchWithRetry, parseDate, todayDateString } from "./base";
+import { decodeEntities, fetchWithRetry, parseDate, toKstIso } from "./base";
 import type { ScrapedArticle, SourceScraper } from "./types";
 
 type Row = Record<string, unknown>;
@@ -90,7 +90,7 @@ async function latestMonth(year: number): Promise<string | undefined> {
 }
 
 async function ccourt(): Promise<ScrapedArticle[]> {
-	let year = Number(todayDateString().slice(0, 4));
+	let year = Number(toKstIso(new Date()).slice(0, 4));
 	let month = await latestMonth(year);
 	if (!month) {
 		year--;

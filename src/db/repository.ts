@@ -109,7 +109,7 @@ export async function storedSummaries(
 
 export async function getAllArticlesForFeed(
 	db: D1Database,
-	limit = 50,
+	limit: number,
 	source?: keyof typeof feedSources | "all",
 ): Promise<Article[]> {
 	const query =
@@ -146,10 +146,6 @@ async function markRemovedArticles(
 	newspaper: string,
 	activeUrls: string[],
 ): Promise<{ removed: number; restored: number }> {
-	if (activeUrls.length === 0) {
-		return { removed: 0, restored: 0 };
-	}
-
 	const now = toKstIso(new Date());
 	const cutoffDate = toKstIso(new Date(Date.now() - 86_400_000));
 	// One bound value for the whole listing: D1 allows 100 bound parameters per query
@@ -221,16 +217,23 @@ async function removeFallbackCopies(db: D1Database, newspaper: string): Promise<
 	return meta.changes ?? 0;
 }
 
-// Not atomic: insertArticles commits before the removal steps run.
-// If one of them throws, inserted rows remain until the next cron tick.
+/**
+ * Stores a publisher listing and reconciles the stored articles with it.
+ * An empty listing changes nothing.
+ *
+ * Not atomic: insertArticles commits before the removal steps run.
+ * If one of them throws, inserted rows remain until the next cron tick.
+ */
 export async function applyScrapeResults(
 	db: D1Database,
 	newspaper: string,
 	articles: ScrapedArticle[],
 ): Promise<{ inserted: number; removed: number; restored: number }> {
+	if (articles.length === 0) return { inserted: 0, removed: 0, restored: 0 };
+
 	const inserted = await insertArticles(db, newspaper, articles);
 	const activeUrls = articles.map((a) => a.url);
 	const { removed, restored } = await markRemovedArticles(db, newspaper, activeUrls);
-	const copies = articles.length > 0 ? await removeFallbackCopies(db, newspaper) : 0;
+	const copies = await removeFallbackCopies(db, newspaper);
 	return { inserted, removed: removed + copies, restored };
 }
