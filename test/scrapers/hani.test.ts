@@ -191,7 +191,7 @@ describe("HaniScraper", () => {
 			const link = (id: number) => `<a href="/arti/opinion/editorial/${id}.html">사설 ${id}</a>`;
 			const item = (id: number, meta: string) => `<li\n\tclass="item">${link(id)}${meta}</li>`;
 			const meta = (id: number) =>
-				`<p class="desc">요약 ${id}</p><span>2026-03-0${id} 09:00</span><img src="https://img.hani.co.kr/${id}.jpg">`;
+				`<p class="BaseArticleCard_prologue__vToX3">요약 ${id}</p><span>2026-03-0${id} 09:00</span><img src="https://img.hani.co.kr/${id}.jpg">`;
 			// Article 2 is also linked above the list, and article 3 has no metadata
 			const html = `${link(2)}<ul>${item(1, meta(1))}${item(2, meta(2))}${item(3, "")}</ul>`;
 

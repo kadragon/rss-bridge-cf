@@ -121,10 +121,8 @@ export class HaniScraper implements NewspaperScraper {
 		publishedAt: string;
 		imageUrl: string | null;
 	} {
-		const summaryMatch = listItem.match(
-			/<(p|span|div)\s[^>]*class="[^"]*(?:prologue|desc|summary|sub(?!info)|lead|excerpt)[^"]*"[^>]*>([\s\S]*?)<\/\1>/,
-		);
-		const summary = toPlainSummary(summaryMatch?.[2]);
+		const summaryMatch = listItem.match(/<p\s[^>]*class="[^"]*prologue[^"]*"[^>]*>([\s\S]*?)<\/p>/);
+		const summary = toPlainSummary(summaryMatch?.[1]);
 
 		const dateMatch = listItem.match(/(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})[\s]*(\d{1,2}:\d{2})?/);
 		const publishedAt = parseDate(
