@@ -1,11 +1,41 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	decodeEntities,
+	fetchWithRetry,
 	parseDate,
 	stripEditorialLabel,
 	stripHtmlTags,
 	toKstIso,
 } from "../../src/scrapers/base";
+
+describe("fetchWithRetry", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
+	});
+
+	it("cancels each error body before retrying or reporting the HTTP error", async () => {
+		vi.useFakeTimers();
+		vi.spyOn(console, "warn").mockImplementation(() => {});
+		const cancel = vi.fn().mockRejectedValue(new Error("Stream closed"));
+		const fetch = vi.fn(
+			async () =>
+				new Response(new ReadableStream({ cancel }), { status: 403, statusText: "Forbidden" }),
+		);
+		vi.stubGlobal("fetch", fetch);
+
+		const failure = expect(fetchWithRetry("https://example.org")).rejects.toThrow(
+			"HTTP 403: Forbidden",
+		);
+		await vi.runAllTimersAsync();
+		await failure;
+
+		expect(fetch).toHaveBeenCalledTimes(3);
+		expect(cancel).toHaveBeenCalledTimes(3);
+		expect(cancel.mock.invocationCallOrder[0]).toBeLessThan(fetch.mock.invocationCallOrder[1]);
+	});
+});
 
 describe("parseDate", () => {
 	it("parses YYYY.MM.DD HH:MM as KST", () => {
