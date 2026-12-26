@@ -15,15 +15,15 @@
 		"check:boundaries": "! grep -rn \"\\.prepare(\" src --include=\"*.ts\" --exclude-dir=db && ! grep -rn \"toISOString()\" src --include=\"*.ts\""
 	},
 	"dependencies": {
-		"hono": "^5.0.3"
+		"hono": "^5.0.5"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.6.11",
+		"@biomejs/biome": "^2.6.12",
 		"@cloudflare/vitest-pool-workers": "^0.23.0",
-		"@cloudflare/workers-types": "^5.20261214.1",
+		"@cloudflare/workers-types": "^5.20261217.1",
 		"lefthook": "^2.3.3",
-		"typescript": "^7.0.2",
+		"typescript": "^7.1.2",
 		"vitest": "^5.1.2",
-		"wrangler": "^4.173.1"
+		"wrangler": "^4.177.0"
 	}
 }
