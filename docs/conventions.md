@@ -2,15 +2,15 @@
 
 ## Naming
 
-| Element                 | Pattern                               | Example                              |
-| ----------------------- | ------------------------------------- | ------------------------------------ |
-| Files (Workers)         | `camelCase.ts`                        | `repository.ts`, `handler.ts`        |
-| Functions               | `camelCase`                           | `insertArticles`, `fetchWithRetry`   |
-| Types/Interfaces        | `PascalCase`                          | `ScrapedArticle`, `NewspaperScraper` |
-| D1 tables/columns       | `snake_case`                          | `articles`, `published_at`           |
-| Env bindings (wrangler) | `SCREAMING_SNAKE_CASE`                | `DB`                                 |
-| Migration files         | `NNNN_description.sql`                | `0003_add_content_column.sql`        |
-| Test files              | Mirror `src/` path, `.test.ts` suffix | `test/scrapers/hani.test.ts`         |
+| Element           | Pattern                               | Example                              |
+| ----------------- | ------------------------------------- | ------------------------------------ |
+| Files (Workers)   | `camelCase.ts`                        | `repository.ts`, `handler.ts`        |
+| Functions         | `camelCase`                           | `insertArticles`, `fetchWithRetry`   |
+| Types/Interfaces  | `PascalCase`                          | `ScrapedArticle`, `NewspaperScraper` |
+| D1 tables/columns | `snake_case`                          | `articles`, `published_at`           |
+| Env bindings (cf) | `SCREAMING_SNAKE_CASE`                | `DB`                                 |
+| Migration files   | `NNNN_description.sql`                | `0003_add_content_column.sql`        |
+| Test files        | Mirror `src/` path, `.test.ts` suffix | `test/scrapers/hani.test.ts`         |
 
 ## Date/Time (Critical)
 

@@ -40,7 +40,8 @@ Read `docs/delegation.md` for full routing table. Summary of mandatory gates:
 ## Working with Existing Code
 
 - **Adding a newspaper scraper:** implement `NewspaperScraper` in `src/scrapers/`, register it in `src/scrapers/index.ts` and add its feed key in `src/feeds.ts`.
-- **DB schema changes:** create a new migration file in `migrations/` (`bun run wrangler d1 migrations apply opinion-parser-db --local`). Never edit existing migration files.
+- **DB schema changes:** create a new migration file in `migrations/` (`bun run db:migrate:local`). Never edit existing migration files.
+- **Worker configuration:** Use `cloudflare.config.ts` for development and deployment. Run the pinned CLI with `bun run cf`. D1 tests still use Wrangler’s `getPlatformProxy`.
 - **Wrangler config** (`wrangler.toml`) and lock files (`bun.lock`) are protected — the PreToolUse hook blocks edits.
 - **Tests** live in `test/` mirroring `src/` structure. Use `@cloudflare/vitest-pool-workers` for Workers environment tests.
 
