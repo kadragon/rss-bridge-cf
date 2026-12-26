@@ -20,6 +20,8 @@ Local development needs no `.env`. The CLI reads `cloudflare.config.ts` and stor
 
 Run `bun run db:migrate:local` and then `bun run dev`. Open `/api/feed/all` on the printed URL (default `http://localhost:8787`). A fresh local database returns an empty channel until articles are collected.
 
+Set `ALLOWED_ORIGIN` in `.dev.vars` to restrict local browser access. In development, the plugin uses a secret binding to read this optional value. Its missing-secret warning is expected when testing unrestricted access. Production builds omit this local binding.
+
 Use `bun run build` to build with Vite. CI runs `bun run deploy --dry-run` to apply local migrations and check the Worker bundle and bindings without uploading.
 
 ## Test
