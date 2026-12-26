@@ -29,6 +29,9 @@ export async function fetchWithRetry(
 				return response;
 			}
 			lastError = new Error(`HTTP ${response.status}: ${response.statusText}`);
+			await response.body?.cancel().catch((error) => {
+				console.warn("[CRON] Failed to cancel HTTP error body", error);
+			});
 		} catch (error) {
 			lastError = error instanceof Error ? error : new Error(String(error));
 		}
