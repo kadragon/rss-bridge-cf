@@ -1,11 +1,13 @@
 {
 	"name": "opinion-parser-cf",
-	"version": "0.6.14",
+	"version": "0.6.15",
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"dev": "wrangler dev",
-		"deploy": "wrangler d1 migrations apply opinion-parser-db && wrangler deploy",
+		"dev": "cf dev",
+		"build": "cf build",
+		"db:migrate:local": "cf d1 migrations apply 50920e3e-2d3f-47b5-a118-04055e9ea8c3 --local",
+		"deploy": "bun run db:migrate:local && cf deploy",
 		"test": "vitest run",
 		"test:watch": "vitest",
 		"lint": "biome check .",
@@ -19,10 +21,13 @@
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.12",
+		"@cloudflare/vite-plugin": "^2.0.0",
 		"@cloudflare/vitest-pool-workers": "^0.23.0",
 		"@cloudflare/workers-types": "^5.20261217.1",
+		"cf": "1.4.0",
 		"lefthook": "^2.3.3",
 		"typescript": "^7.1.2",
+		"vite": "^8.0.0",
 		"vitest": "^5.1.2",
 		"wrangler": "^4.177.0"
 	}
