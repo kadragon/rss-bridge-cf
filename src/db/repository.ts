@@ -3,27 +3,52 @@ import { toKstIso } from "../scrapers/base";
 import type { ScrapedArticle } from "../scrapers/types";
 import type { Article } from "../types";
 
-/** Returns the number of new rows. Filling a missing summary is not counted. */
+/** Returns the number of new rows. Corrections and summary fills do not count. */
 export async function insertArticles(
 	db: D1Database,
 	newspaper: string,
 	articles: ScrapedArticle[],
+	refreshTitles = false,
 ): Promise<number> {
 	if (articles.length === 0) {
 		return 0;
 	}
 
+	const scrapedAt = toKstIso(new Date());
 	const statement = db.prepare(
-		`INSERT INTO articles (newspaper, title, url, summary, published_at)
-		 VALUES (?, ?, ?, ?, ?)
-		 ON CONFLICT(url) DO UPDATE SET summary = excluded.summary
-		 WHERE excluded.summary IS NOT NULL
-		   AND (articles.summary IS NULL OR (articles.summary = '' AND excluded.summary <> ''))`,
+		`INSERT INTO articles (newspaper, title, url, summary, published_at, scraped_at)
+		 VALUES (?, ?, ?, ?, ?, ?)
+		 ON CONFLICT(url) DO UPDATE SET
+		   title = CASE WHEN ?7 THEN excluded.title ELSE articles.title END,
+		   summary = COALESCE(NULLIF(articles.summary, ''), excluded.summary, articles.summary)
+		 WHERE articles.newspaper = excluded.newspaper
+		   AND ((?7 AND articles.title <> excluded.title)
+		        OR (excluded.summary IS NOT NULL
+		            AND (articles.summary IS NULL OR (articles.summary = '' AND excluded.summary <> ''))))`,
 	);
 
-	const batch = articles.map((article) =>
-		statement.bind(newspaper, article.title, article.url, article.summary, article.published_at),
+	// Google News may still use a previous headline after the publisher corrects it.
+	const rememberTitle = db.prepare(
+		`INSERT INTO article_title_aliases (article_id, title)
+		 SELECT id, title FROM articles WHERE newspaper = ? AND url = ? AND title <> ?
+		 ON CONFLICT(article_id, title) DO NOTHING`,
 	);
+	const batch: D1PreparedStatement[] = [];
+	for (const article of articles) {
+		const refresh = refreshTitles && article.title !== "";
+		if (refresh) batch.push(rememberTitle.bind(newspaper, article.url, article.title));
+		batch.push(
+			statement.bind(
+				newspaper,
+				article.title,
+				article.url,
+				article.summary,
+				article.published_at,
+				scrapedAt,
+				Number(refresh),
+			),
+		);
+	}
 
 	const urls = [...new Set(articles.map((article) => article.url))];
 	const countStored = db
@@ -64,7 +89,13 @@ export async function insertUnstoredTitles(
 	articles: ScrapedArticle[],
 ): Promise<number> {
 	const { results } = await db
-		.prepare("SELECT title FROM articles WHERE newspaper = ?")
+		.prepare(
+			`SELECT title FROM articles WHERE newspaper = ?1
+			 UNION ALL
+			 SELECT aliases.title FROM article_title_aliases AS aliases
+			 JOIN articles ON articles.id = aliases.article_id
+			 WHERE articles.newspaper = ?1`,
+		)
 		.bind(newspaper)
 		.all<{ title: string }>();
 	const seen = new Set(
@@ -122,7 +153,7 @@ export async function getAllArticlesForFeed(
 						.prepare(
 							`SELECT * FROM articles WHERE removed_at IS NULL
 							 AND newspaper IN (SELECT value FROM json_each(?))
-							 ORDER BY published_at DESC LIMIT ?`,
+							 ORDER BY julianday(published_at) DESC, id DESC LIMIT ?`,
 						)
 						.bind(JSON.stringify(Object.values(newspaperSources)), limit);
 	return (await query.all<Article>()).results;
@@ -188,7 +219,13 @@ async function removeFallbackCopies(db: D1Database, newspaper: string): Promise<
 	if (wrapped.length === 0) return 0;
 
 	const { results: visible } = await db
-		.prepare("SELECT id, title FROM articles WHERE newspaper = ? AND removed_at IS NULL")
+		.prepare(
+			`SELECT id, title FROM articles WHERE newspaper = ?1 AND removed_at IS NULL
+			 UNION ALL
+			 SELECT articles.id, aliases.title FROM article_title_aliases AS aliases
+			 JOIN articles ON articles.id = aliases.article_id
+			 WHERE articles.newspaper = ?1 AND articles.removed_at IS NULL`,
+		)
 		.bind(newspaper)
 		.all<{ id: number; title: string }>();
 	const wrappedIds = new Set(wrapped.map((row) => row.id));
@@ -224,7 +261,8 @@ export async function applyScrapeResults(
 ): Promise<{ inserted: number; removed: number; restored: number }> {
 	if (articles.length === 0) return { inserted: 0, removed: 0, restored: 0 };
 
-	const inserted = await insertArticles(db, newspaper, articles);
+	// Only a publisher listing can correct the headlines used to match fallback copies.
+	const inserted = await insertArticles(db, newspaper, articles, newspaper === feedSources.chosun);
 	const activeUrls = articles.map((a) => a.url);
 	const { removed, restored } = await markRemovedArticles(db, newspaper, activeUrls);
 	const copies = await removeFallbackCopies(db, newspaper);

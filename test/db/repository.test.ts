@@ -237,6 +237,74 @@ describe("Scrape reconciliation", () => {
 		});
 	});
 
+	it("matches fallback headlines after a publisher corrects an existing story", async () => {
+		const paper = feedSources.chosun;
+		const original = { ...article("original", 48, paper), summary: "Preview" };
+		const corrected = { ...original, title: "Corrected headline", summary: null };
+		const wrapped = { ...corrected, url: "https://news.google.com/rss/articles/corrected" };
+		await applyScrapeResults(db, paper, [original]);
+		expect(await applyScrapeResults(db, paper, [corrected])).toMatchObject({ inserted: 0 });
+
+		// A stale fallback with a direct publisher link must not undo the correction.
+		await insertUnstoredTitles(db, paper, [original]);
+		expect(await insertUnstoredTitles(db, paper, [wrapped])).toBe(0);
+		expect(await getAllArticlesForFeed(db, 50, "chosun")).toMatchObject([
+			{ url: original.url, title: corrected.title, summary: original.summary },
+		]);
+	});
+
+	it("uses publication instants and newest IDs for the newspaper feed limit", async () => {
+		const kst = { ...article("older"), published_at: "2026-03-15T00:30:00+09:00" };
+		// Before #75, missing dates could be stored as UTC timestamps.
+		const utc = { ...article("newer"), published_at: "2026-03-14T16:00:00.000Z" };
+		const tied = { ...article("latest"), published_at: "2026-03-15T01:00:00+09:00" };
+		await insertArticles(db, name, [kst, utc, tied]);
+
+		expect((await getAllArticlesForFeed(db, 2)).map((row) => row.title)).toEqual([
+			tied.title,
+			utc.title,
+		]);
+	});
+
+	it("records the collection time in KST on insert", async () => {
+		const before = toKstIso(new Date());
+		await insertArticles(db, name, [article("fresh")]);
+		const time = await db.prepare("SELECT scraped_at FROM articles").first<string>("scraped_at");
+		expect(time).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+09:00$/);
+		expect(time && time >= before && time <= toKstIso(new Date())).toBe(true);
+	});
+
+	it("matches stale Google links after successive Chosun corrections", async () => {
+		const paper = feedSources.chosun;
+		const original = article("original", 48, paper);
+		const revised = { ...original, title: "Revision" };
+		const current = { ...original, title: "Current" };
+		for (const story of [original, revised, current]) {
+			await applyScrapeResults(db, paper, [story]);
+		}
+
+		const wrappers = [original, revised].map((story, index) => ({
+			...story,
+			url: `https://news.google.com/rss/articles/stale-${index}`,
+		}));
+		expect(await insertUnstoredTitles(db, paper, wrappers)).toBe(0);
+	});
+
+	it("removes an older Google copy when the publisher returns with a corrected title", async () => {
+		const paper = feedSources.chosun;
+		const original = article("original", 48, paper);
+		const copy = { ...original, url: "https://news.google.com/rss/articles/stale" };
+		await insertArticles(db, paper, [original, copy]);
+
+		const corrected = { ...original, title: "Current" };
+		expect(await applyScrapeResults(db, paper, [corrected])).toEqual({
+			inserted: 0,
+			removed: 1,
+			restored: 0,
+		});
+		expect(await removedTitles()).toEqual([original.title]);
+	});
+
 	it("reads visible articles for each feed, newest first and within the limit", async () => {
 		const khan = "경향신문";
 		const { damoang } = feedSources;
