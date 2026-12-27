@@ -25,7 +25,7 @@ function extractTag(xml: string, tag: string): string | null {
 	);
 	for (const [, literal, text] of xml.matchAll(pattern)) {
 		if (literal !== undefined) return literal.trim();
-		if (text !== undefined) return decodeEntities(text.trim());
+		if (text !== undefined) return decodeEntities(text).trim();
 	}
 	return null;
 }
