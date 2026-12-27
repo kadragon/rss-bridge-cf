@@ -40,6 +40,16 @@ const detail = JSON.stringify({
 });
 
 describe("Damoang News", () => {
+	it("ignores HTML links inside a CDATA description before the RSS link", () => {
+		const xml = item.replace(
+			"<link>",
+			'<description><![CDATA[<link rel="stylesheet" href="style.css">]]></description><link>',
+		);
+		expect(parseDamoangRss(xml)).toMatchObject([
+			{ url: "https://damoang.net/new/123", title: "News & more" },
+		]);
+	});
+
 	afterEach(() => {
 		vi.unstubAllGlobals();
 		vi.restoreAllMocks();
