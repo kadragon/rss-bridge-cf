@@ -73,6 +73,12 @@ describe("ChosunScraper", () => {
 			expect(articles[0].url).toContain("/opinion/editorial/");
 		});
 
+		it("keeps editorials when the Arc feed includes malformed entries", () => {
+			const story = { headlines: { basic: "[사설] 제목" }, canonical_url: "/opinion/editorial/1/" };
+			const content_elements = [null, { ...story, canonical_url: 42 }, story];
+			expect(scraper.parseApi({ content_elements })).toMatchObject([{ title: "제목" }]);
+		});
+
 		it("returns empty array for null input", () => {
 			expect(scraper.parseApi(null)).toHaveLength(0);
 		});
