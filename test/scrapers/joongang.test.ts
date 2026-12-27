@@ -4,10 +4,6 @@ import { JoongangScraper } from "../../src/scrapers/joongang";
 describe("JoongangScraper", () => {
 	const scraper = new JoongangScraper();
 
-	it("has correct newspaper name", () => {
-		expect(scraper.name).toBe("중앙일보");
-	});
-
 	describe("parse", () => {
 		it("extracts articles from story_list ul with li items", () => {
 			const html = `

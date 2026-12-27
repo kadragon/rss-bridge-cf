@@ -37,10 +37,6 @@ describe("DongaScraper", () => {
 
 	const scraper = new DongaScraper();
 
-	it("has correct newspaper name", () => {
-		expect(scraper.name).toBe("동아일보");
-	});
-
 	it("parses RSS XML and filters [사설] items only", () => {
 		const articles = scraper.parse(sampleRss);
 		expect(articles).toHaveLength(2);

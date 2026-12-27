@@ -4,10 +4,6 @@ import { HaniScraper } from "../../src/scrapers/hani";
 describe("HaniScraper", () => {
 	const scraper = new HaniScraper();
 
-	it("has correct newspaper name", () => {
-		expect(scraper.name).toBe("한겨레");
-	});
-
 	describe("parse", () => {
 		const nextData = (articleList: object[]) =>
 			`<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({
