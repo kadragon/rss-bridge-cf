@@ -196,6 +196,7 @@ describe("ChosunScraper", () => {
 		});
 
 		it("reads editorials from Google News only through the fallback listing", async () => {
+			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 			const xml = `<rss><channel><title>Google News</title>
 				<item><title><![CDATA[ [사설] 첫 제목 - 조선일보 ]]></title><link>https://news.google.com/rss/articles/A?oc=5</link><pubDate>Fri, 13 Mar 2026 15:00:00 GMT</pubDate></item>
 				<item><title>A &amp;amp; B &#39;제목&#39;</title><link>https://www.chosun.com/opinion/editorial/2026/03/14/B/</link><pubDate>Fri, 13 Mar 2026 16:00:00 GMT</pubDate></item>
@@ -226,6 +227,10 @@ describe("ChosunScraper", () => {
 					summary: null,
 					published_at: "2026-03-14T01:00:00+09:00",
 				},
+			]);
+			expect(warn.mock.calls.map(([message]) => message)).toEqual([
+				"[CRON] 조선일보: API listed no editorials",
+				"[CRON] 조선일보: editorial page listed no editorials",
 			]);
 		});
 

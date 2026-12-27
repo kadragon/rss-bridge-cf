@@ -74,6 +74,13 @@ describe("KhanScraper", () => {
 		expect(scraper.parse(html)[0].published_at).toBe("2026-03-13T19:30:00+09:00");
 	});
 
+	it("falls back to editorial links when the list item has no link", () => {
+		const url = "https://www.khan.co.kr/article/123";
+		const html = `<ul><li><article>Missing link</article></li></ul>
+			<a href="${url}">[사설] 제목</a>`;
+		expect(scraper.parse(html)).toMatchObject([{ title: "제목", url }]);
+	});
+
 	it("returns empty for HTML without articles", () => {
 		const articles = scraper.parse("<html><body>No articles</body></html>");
 		expect(articles).toHaveLength(0);
