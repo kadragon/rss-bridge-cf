@@ -237,6 +237,22 @@ describe("Scrape reconciliation", () => {
 		});
 	});
 
+	it("matches fallback headlines after a publisher corrects an existing story", async () => {
+		const paper = feedSources.chosun;
+		const original = { ...article("original", 48, paper), summary: "Preview" };
+		const corrected = { ...original, title: "Corrected headline", summary: null };
+		const wrapped = { ...corrected, url: "https://news.google.com/rss/articles/corrected" };
+		await applyScrapeResults(db, paper, [original]);
+		expect(await applyScrapeResults(db, paper, [corrected])).toMatchObject({ inserted: 0 });
+
+		// A stale fallback with a direct publisher link must not undo the correction.
+		await insertUnstoredTitles(db, paper, [original]);
+		expect(await insertUnstoredTitles(db, paper, [wrapped])).toBe(0);
+		expect(await getAllArticlesForFeed(db, 50, "chosun")).toMatchObject([
+			{ url: original.url, title: corrected.title, summary: original.summary },
+		]);
+	});
+
 	it("reads visible articles for each feed, newest first and within the limit", async () => {
 		const khan = "경향신문";
 		const { damoang } = feedSources;

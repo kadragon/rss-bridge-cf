@@ -3,11 +3,12 @@ import { toKstIso } from "../scrapers/base";
 import type { ScrapedArticle } from "../scrapers/types";
 import type { Article } from "../types";
 
-/** Returns the number of new rows. Filling a missing summary is not counted. */
+/** Returns the number of new rows. Corrections and summary fills do not count. */
 export async function insertArticles(
 	db: D1Database,
 	newspaper: string,
 	articles: ScrapedArticle[],
+	refreshTitles = false,
 ): Promise<number> {
 	if (articles.length === 0) {
 		return 0;
@@ -16,13 +17,24 @@ export async function insertArticles(
 	const statement = db.prepare(
 		`INSERT INTO articles (newspaper, title, url, summary, published_at)
 		 VALUES (?, ?, ?, ?, ?)
-		 ON CONFLICT(url) DO UPDATE SET summary = excluded.summary
-		 WHERE excluded.summary IS NOT NULL
-		   AND (articles.summary IS NULL OR (articles.summary = '' AND excluded.summary <> ''))`,
+		 ON CONFLICT(url) DO UPDATE SET
+		   title = CASE WHEN ?6 THEN excluded.title ELSE articles.title END,
+		   summary = COALESCE(NULLIF(articles.summary, ''), excluded.summary, articles.summary)
+		 WHERE articles.newspaper = excluded.newspaper
+		   AND ((?6 AND articles.title <> excluded.title)
+		        OR (excluded.summary IS NOT NULL
+		            AND (articles.summary IS NULL OR (articles.summary = '' AND excluded.summary <> ''))))`,
 	);
 
 	const batch = articles.map((article) =>
-		statement.bind(newspaper, article.title, article.url, article.summary, article.published_at),
+		statement.bind(
+			newspaper,
+			article.title,
+			article.url,
+			article.summary,
+			article.published_at,
+			Number(refreshTitles && article.title !== ""),
+		),
 	);
 
 	const urls = [...new Set(articles.map((article) => article.url))];
@@ -224,7 +236,8 @@ export async function applyScrapeResults(
 ): Promise<{ inserted: number; removed: number; restored: number }> {
 	if (articles.length === 0) return { inserted: 0, removed: 0, restored: 0 };
 
-	const inserted = await insertArticles(db, newspaper, articles);
+	// Only a publisher listing can correct the headlines used to match fallback copies.
+	const inserted = await insertArticles(db, newspaper, articles, newspaper === feedSources.chosun);
 	const activeUrls = articles.map((a) => a.url);
 	const { removed, restored } = await markRemovedArticles(db, newspaper, activeUrls);
 	const copies = await removeFallbackCopies(db, newspaper);
