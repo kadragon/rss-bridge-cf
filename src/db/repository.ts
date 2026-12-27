@@ -134,7 +134,7 @@ export async function getAllArticlesForFeed(
 						.prepare(
 							`SELECT * FROM articles WHERE removed_at IS NULL
 							 AND newspaper IN (SELECT value FROM json_each(?))
-							 ORDER BY published_at DESC LIMIT ?`,
+							 ORDER BY julianday(published_at) DESC, id DESC LIMIT ?`,
 						)
 						.bind(JSON.stringify(Object.values(newspaperSources)), limit);
 	return (await query.all<Article>()).results;

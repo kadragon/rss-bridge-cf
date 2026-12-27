@@ -253,6 +253,19 @@ describe("Scrape reconciliation", () => {
 		]);
 	});
 
+	it("uses publication instants and newest IDs for the newspaper feed limit", async () => {
+		const kst = { ...article("older"), published_at: "2026-03-15T00:30:00+09:00" };
+		// Before #75, missing dates could be stored as UTC timestamps.
+		const utc = { ...article("newer"), published_at: "2026-03-14T16:00:00.000Z" };
+		const tied = { ...article("latest"), published_at: "2026-03-15T01:00:00+09:00" };
+		await insertArticles(db, name, [kst, utc, tied]);
+
+		expect((await getAllArticlesForFeed(db, 2)).map((row) => row.title)).toEqual([
+			tied.title,
+			utc.title,
+		]);
+	});
+
 	it("reads visible articles for each feed, newest first and within the limit", async () => {
 		const khan = "경향신문";
 		const { damoang } = feedSources;
