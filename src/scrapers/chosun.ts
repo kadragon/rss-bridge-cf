@@ -40,20 +40,21 @@ function nonBlank(value: unknown): string | undefined {
 export class ChosunScraper implements NewspaperScraper {
 	readonly name = newspaperSources.chosun;
 	readonly origin = CHOSUN_BASE;
+	incomplete = false;
 
 	async scrape(): Promise<ScrapedArticle[]> {
 		const apiArticles = await this.tryListing("API", async () => {
-			const response = await fetchWithRetry(API_URL, {
+			const text = await fetchWithRetry(API_URL, {
 				headers: { Accept: "application/json" },
 			});
-			return this.parseApi(await response.json());
+			return this.parseApi(JSON.parse(text));
 		});
 		if (apiArticles.length > 0) return apiArticles;
 
 		// HTML page with cached story feeds
 		const pageArticles = await this.tryListing("editorial page", async () => {
-			const response = await fetchWithRetry(EDITORIAL_PAGE_URL);
-			return this.parse(await response.text());
+			const text = await fetchWithRetry(EDITORIAL_PAGE_URL);
+			return this.parse(text);
 		});
 		if (pageArticles.length > 0) return pageArticles;
 
@@ -63,10 +64,10 @@ export class ChosunScraper implements NewspaperScraper {
 	/** Google News search, whose links are wrapper URLs instead of publisher URLs. */
 	async scrapeFallback(): Promise<ScrapedArticle[]> {
 		const articles = await this.tryListing("Google News", async () => {
-			const response = await fetchWithRetry(GOOGLE_NEWS_RSS_URL, {
+			const text = await fetchWithRetry(GOOGLE_NEWS_RSS_URL, {
 				headers: { Accept: "application/rss+xml, application/xml, text/xml" },
 			});
-			return this.parseGoogleRss(await response.text());
+			return this.parseGoogleRss(text);
 		});
 		if (articles.length > 0) return articles;
 
@@ -95,19 +96,33 @@ export class ChosunScraper implements NewspaperScraper {
 	}
 
 	private parseArcArticles(elements: ArcArticle[]): ScrapedArticle[] {
-		const articles: ScrapedArticle[] = [];
+		const byUrl = new Map<string, { article: ScrapedArticle; canonical: boolean }>();
+		this.incomplete = false;
 		for (const item of elements) {
 			const article = this.parseArcArticle(item);
-			if (article) articles.push(article);
+			if (!article) continue;
+
+			// A website-only duplicate must not undo a canonical headline correction.
+			const canonical = !!nonBlank(item.canonical_url);
+			const previous = byUrl.get(article.url);
+			if (previous && (previous.canonical || !canonical)) {
+				previous.article.summary ??= article.summary;
+			} else {
+				article.summary ??= previous?.article.summary ?? null;
+				byUrl.set(article.url, { article, canonical });
+			}
 		}
-		return articles;
+		return Array.from(byUrl.values(), ({ article }) => article);
 	}
 
 	private parseArcArticle(item: ArcArticle): ScrapedArticle | null {
-		const title = item?.headlines?.basic;
-		if (typeof title !== "string" || !title) return null;
-		const path = nonBlank(item.canonical_url) ?? nonBlank(item.website_url);
-		if (!path?.includes(EDITORIAL_PATH)) return null;
+		const path = nonBlank(item?.canonical_url) ?? nonBlank(item?.website_url);
+		if (path && !path.includes(EDITORIAL_PATH)) return null;
+		const title = stripEditorialLabel(nonBlank(item?.headlines?.basic) ?? "");
+		if (!path || !title) {
+			this.incomplete = true;
+			return null;
+		}
 
 		const url = path.startsWith("http") ? path : `${CHOSUN_BASE}${path}`;
 		const summary = item.description?.basic ?? null;
@@ -117,7 +132,7 @@ export class ChosunScraper implements NewspaperScraper {
 			nonBlank(item.publish_date);
 
 		return {
-			title: stripEditorialLabel(title),
+			title,
 			url,
 			summary: typeof summary === "string" && summary ? summary.slice(0, 200) : null,
 			published_at: parseDate(dateStr),

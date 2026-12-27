@@ -27,6 +27,14 @@ const sampleRss = `<?xml version="1.0" encoding="UTF-8"?>
 </rss>`;
 
 describe("DongaScraper", () => {
+	it("recognizes editorial labels after XML whitespace references", () => {
+		const xml = sampleRss.replace(
+			"<![CDATA[[사설] 교육 개혁의 방향]]>",
+			"&#32;[사설] 교육 개혁의 방향",
+		);
+		expect(scraper.parse(xml)).toEqual(scraper.parse(sampleRss));
+	});
+
 	const scraper = new DongaScraper();
 
 	it("has correct newspaper name", () => {

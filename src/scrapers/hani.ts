@@ -12,16 +12,17 @@ interface NextDataArticle {
 
 export class HaniScraper implements NewspaperScraper {
 	readonly name = newspaperSources.hani;
+	incomplete = false;
 	readonly origin = "https://www.hani.co.kr";
 	private readonly url = "https://www.hani.co.kr/arti/opinion/editorial";
 
 	async scrape(): Promise<ScrapedArticle[]> {
-		const response = await fetchWithRetry(this.url);
-		const html = await response.text();
+		const html = await fetchWithRetry(this.url);
 		return this.parse(html);
 	}
 
 	parse(html: string): ScrapedArticle[] {
+		this.incomplete = false;
 		const fromNextData = this.parseNextData(html);
 		if (fromNextData.length > 0) {
 			return fromNextData;
@@ -43,9 +44,8 @@ export class HaniScraper implements NewspaperScraper {
 
 			for (const item of items) {
 				const article = this.mapNextDataArticle(item);
-				if (article) {
-					articles.push(article);
-				}
+				if (article) articles.push(article);
+				else this.incomplete = true;
 			}
 		} catch {
 			return articles;

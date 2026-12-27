@@ -8,8 +8,7 @@ export class JoongangScraper implements NewspaperScraper {
 	private readonly url = "https://www.joongang.co.kr/opinion/editorialcolumn";
 
 	async scrape(): Promise<ScrapedArticle[]> {
-		const response = await fetchWithRetry(this.url);
-		const html = await response.text();
+		const html = await fetchWithRetry(this.url);
 		return this.parse(html);
 	}
 

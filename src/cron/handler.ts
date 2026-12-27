@@ -41,7 +41,7 @@ async function collectNewspaper(db: D1Database, scraper: NewspaperScraper) {
 			console.warn(`[CRON] Skipping previews for ${scraper.name}`, error);
 		}
 	}
-	return applyScrapeResults(db, scraper.name, articles);
+	return applyScrapeResults(db, scraper.name, articles, scraper.incomplete ?? false);
 }
 
 async function insertOnly(db: D1Database, newspaper: string, articles: ScrapedArticle[]) {

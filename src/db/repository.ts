@@ -73,10 +73,10 @@ function titleKey(title: string): string {
 }
 
 /** Older Google News rows kept the publisher name that Google News appends to headlines. */
-function unsuffixedTitleKey(title: string, newspaper: string): string {
+function storedTitleKeys(title: string, newspaper: string): string[] {
 	const key = titleKey(title);
 	const suffix = ` - ${newspaper}`;
-	return key.endsWith(suffix) ? key.slice(0, -suffix.length) : key;
+	return key.endsWith(suffix) ? [key, key.slice(0, -suffix.length)] : [key];
 }
 
 /**
@@ -98,9 +98,7 @@ export async function insertUnstoredTitles(
 		)
 		.bind(newspaper)
 		.all<{ title: string }>();
-	const seen = new Set(
-		results.flatMap(({ title }) => [titleKey(title), unsuffixedTitleKey(title, newspaper)]),
-	);
+	const seen = new Set(results.flatMap(({ title }) => storedTitleKeys(title, newspaper)));
 	const unstored = articles.filter(({ title }) => {
 		const key = titleKey(title);
 		if (seen.has(key)) return false;
@@ -169,23 +167,26 @@ async function markRemovedArticles(
 	db: D1Database,
 	newspaper: string,
 	activeUrls: string[],
+	incomplete: boolean,
 ): Promise<{ removed: number; restored: number }> {
 	const now = toKstIso(new Date());
 	const cutoffDate = toKstIso(new Date(Date.now() - 86_400_000));
 	// One bound value for the whole listing: D1 allows 100 bound parameters per query
 	const activeUrlsJson = JSON.stringify(activeUrls);
 
-	const removeResult = await db
-		.prepare(
-			`UPDATE articles
+	const removeResult = incomplete
+		? null
+		: await db
+				.prepare(
+					`UPDATE articles
 			 SET removed_at = ?
 			 WHERE newspaper = ?
-			   AND published_at >= ?
+			   AND julianday(published_at) >= julianday(?)
 			   AND url NOT IN (SELECT value FROM json_each(?))
 			   AND removed_at IS NULL`,
-		)
-		.bind(now, newspaper, cutoffDate, activeUrlsJson)
-		.run();
+				)
+				.bind(now, newspaper, cutoffDate, activeUrlsJson)
+				.run();
 
 	const restoreResult = await db
 		.prepare(
@@ -199,7 +200,7 @@ async function markRemovedArticles(
 		.run();
 
 	return {
-		removed: removeResult.meta.changes ?? 0,
+		removed: removeResult?.meta.changes ?? 0,
 		restored: restoreResult.meta.changes ?? 0,
 	};
 }
@@ -230,11 +231,12 @@ async function removeFallbackCopies(db: D1Database, newspaper: string): Promise<
 		.all<{ id: number; title: string }>();
 	const wrappedIds = new Set(wrapped.map((row) => row.id));
 	const published = new Set(
-		visible.filter((row) => !wrappedIds.has(row.id)).map((row) => titleKey(row.title)),
+		visible
+			.filter((row) => !wrappedIds.has(row.id))
+			.flatMap(({ title }) => storedTitleKeys(title, newspaper)),
 	);
-	const copies = wrapped.filter(
-		({ title }) =>
-			published.has(titleKey(title)) || published.has(unsuffixedTitleKey(title, newspaper)),
+	const copies = wrapped.filter(({ title }) =>
+		storedTitleKeys(title, newspaper).some((key) => published.has(key)),
 	);
 	if (copies.length === 0) return 0;
 
@@ -258,13 +260,14 @@ export async function applyScrapeResults(
 	db: D1Database,
 	newspaper: string,
 	articles: ScrapedArticle[],
+	incomplete = false,
 ): Promise<{ inserted: number; removed: number; restored: number }> {
 	if (articles.length === 0) return { inserted: 0, removed: 0, restored: 0 };
 
 	// Only a publisher listing can correct the headlines used to match fallback copies.
 	const inserted = await insertArticles(db, newspaper, articles, newspaper === feedSources.chosun);
 	const activeUrls = articles.map((a) => a.url);
-	const { removed, restored } = await markRemovedArticles(db, newspaper, activeUrls);
+	const { removed, restored } = await markRemovedArticles(db, newspaper, activeUrls, incomplete);
 	const copies = await removeFallbackCopies(db, newspaper);
 	return { inserted, removed: removed + copies, restored };
 }

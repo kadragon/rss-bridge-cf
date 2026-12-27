@@ -18,14 +18,14 @@ export function parseRssItems(xml: string): RssItem[] {
 }
 
 function extractTag(xml: string, tag: string): string | null {
-	const cdataPattern = new RegExp(
-		`<${tag}[^>]*>\\s*<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>\\s*</${tag}>`,
-		"i",
+	// Skip CDATA belonging to other fields. Descriptions can include HTML link and title tags.
+	const pattern = new RegExp(
+		String.raw`<!\[CDATA\[[\s\S]*?\]\]>|<${tag}(?:\s[^>]*)?>\s*(?:<!\[CDATA\[([\s\S]*?)\]\]>\s*|([\s\S]*?))</${tag}>`,
+		"gi",
 	);
-	const cdataMatch = xml.match(cdataPattern);
-	if (cdataMatch) return cdataMatch[1].trim();
-
-	const simplePattern = new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, "i");
-	const simpleMatch = xml.match(simplePattern);
-	return simpleMatch ? decodeEntities(simpleMatch[1].trim()) : null;
+	for (const [, literal, text] of xml.matchAll(pattern)) {
+		if (literal !== undefined) return literal.trim();
+		if (text !== undefined) return decodeEntities(text).trim();
+	}
+	return null;
 }

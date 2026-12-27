@@ -15,6 +15,23 @@ afterEach(() => {
 });
 
 describe("Public listings", () => {
+	it("retries a listing when its body times out after HTTP 200", async () => {
+		vi.useFakeTimers();
+		const interrupted = new ReadableStream({
+			start(controller) {
+				controller.error(new DOMException("Body timed out", "TimeoutError"));
+			},
+		});
+		const fetch = vi
+			.fn()
+			.mockResolvedValueOnce(new Response(interrupted))
+			.mockResolvedValueOnce(Response.json({ resultListData: [] }));
+		vi.stubGlobal("fetch", fetch);
+		const result = expect(collect("scourt")).resolves.toEqual([]);
+		await Promise.all([result, vi.runAllTimersAsync()]);
+		expect(fetch).toHaveBeenCalledTimes(2);
+	});
+
 	it("retries a timed-out listing with a fresh deadline", async () => {
 		vi.useFakeTimers();
 		const first = new AbortController();

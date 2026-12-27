@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getPlatformProxy } from "wrangler";
+import { handleCron } from "../../src/cron/handler";
 import {
 	applyScrapeResults,
 	getAllArticlesForFeed,
@@ -10,6 +11,11 @@ import {
 } from "../../src/db/repository";
 import { feedSources } from "../../src/feeds";
 import { toKstIso } from "../../src/scrapers/base";
+import { ChosunScraper } from "../../src/scrapers/chosun";
+import { DamoangScraper } from "../../src/scrapers/damoang";
+import { HaniScraper } from "../../src/scrapers/hani";
+import * as scrapers from "../../src/scrapers/index";
+import * as publicSources from "../../src/scrapers/public";
 import type { ScrapedArticle } from "../../src/scrapers/types";
 
 const HOUR = 3_600_000;
@@ -50,6 +56,51 @@ describe("Scrape reconciliation", () => {
 	beforeEach(async () => {
 		await db.prepare("DELETE FROM articles").run();
 	});
+
+	it.each([new ChosunScraper(), new HaniScraper()])(
+		"keeps recent $name stories when a malformed row makes the listing incomplete",
+		async (scraper) => {
+			const kept = article("still listed", 1, scraper.name);
+			await insertArticles(db, scraper.name, [kept]);
+			const story = {
+				headlines: { basic: "[사설] New" },
+				canonical_url: " ",
+				website_url: "/opinion/editorial/a/",
+				description: { basic: "Preview" },
+			};
+			const articleList = [
+				null,
+				{ title: "New", url: "/arti/opinion/editorial/1.html", prologue: "Preview" },
+			];
+			const data = { props: { pageProps: { listData: { articleList } } } };
+			vi.stubGlobal(
+				"fetch",
+				vi.fn(async (url: string) => {
+					if (url.includes("/pf/api/")) return Response.json({ content_elements: [story, null] });
+					if (url.startsWith("https://www.hani.co.kr/"))
+						return new Response(`<script id="__NEXT_DATA__">${JSON.stringify(data)}</script>`);
+					return new Response("");
+				}),
+			);
+			vi.spyOn(scrapers, "getAllScrapers").mockReturnValue([scraper]);
+			vi.spyOn(publicSources, "getPublicScrapers").mockReturnValue([]);
+			vi.spyOn(DamoangScraper.prototype, "scrape").mockResolvedValue({
+				articles: [],
+				fetchDetails: false,
+			});
+			try {
+				await handleCron(db);
+				expect(await removedTitles()).toEqual([]);
+				expect((await getAllArticlesForFeed(db, 50)).map((row) => row.title)).toEqual([
+					"New",
+					kept.title,
+				]);
+			} finally {
+				vi.restoreAllMocks();
+				vi.unstubAllGlobals();
+			}
+		},
+	);
 
 	it("marks only recent articles of the same newspaper that left the listing", async () => {
 		const kept = article("kept");
@@ -235,6 +286,49 @@ describe("Scrape reconciliation", () => {
 			removed: 0,
 			restored: 0,
 		});
+	});
+
+	it.each([true, false])(
+		"prefers the canonical headline with website-only duplicate first=%s",
+		async (first) => {
+			const scraper = new ChosunScraper();
+			const path = "/opinion/editorial/a/";
+			const current = { headlines: { basic: "[사설] Current" }, canonical_url: path };
+			const stale = {
+				headlines: { basic: "[사설] Previous" },
+				canonical_url: " ",
+				website_url: path,
+				description: { basic: "Preview" },
+			};
+			const listing = scraper.parseApi({
+				content_elements: first ? [stale, current] : [current, stale],
+			});
+			await applyScrapeResults(db, scraper.name, listing);
+			expect(await getAllArticlesForFeed(db, 50, "chosun")).toMatchObject([
+				{ title: "Current", summary: "Preview" },
+			]);
+		},
+	);
+
+	it("removes old Google copies matching a suffixed headline before a correction", async () => {
+		const paper = feedSources.chosun;
+		const story = { ...article("story", 48, paper), title: "Original - 조선일보" };
+		const copy = {
+			...story,
+			url: "https://news.google.com/rss/articles/archive",
+			title: "Original",
+		};
+		await insertArticles(db, paper, [story, copy]);
+		await applyScrapeResults(db, paper, [{ ...story, title: "Corrected" }]);
+		expect(await removedTitles()).toEqual([copy.title]);
+	});
+
+	it("uses the same 24-hour removal window for legacy UTC and KST rows", async () => {
+		const utc = { ...article("utc"), published_at: new Date(Date.now() - 23 * HOUR).toISOString() };
+		const kept = article("kept");
+		await applyScrapeResults(db, name, [utc, article("kst", 23), kept]);
+		await applyScrapeResults(db, name, [kept]);
+		expect(await removedTitles()).toEqual(["kst", "utc"]);
 	});
 
 	it("matches fallback headlines after a publisher corrects an existing story", async () => {
