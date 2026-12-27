@@ -10,10 +10,27 @@ function collect(key: "nars" | "ccourt" | "scourt") {
 
 afterEach(() => {
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
 	vi.useRealTimers();
 });
 
 describe("Public listings", () => {
+	it("retries a timed-out listing with a fresh deadline", async () => {
+		vi.useFakeTimers();
+		const first = new AbortController();
+		vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(first.signal);
+		const fetch = vi.fn(async (_url: string, { signal }: RequestInit) => {
+			if (fetch.mock.calls.length === 1) first.abort();
+			signal?.throwIfAborted();
+			return Response.json({ resultListData: [] });
+		});
+		vi.stubGlobal("fetch", fetch);
+
+		const result = expect(collect("scourt")).resolves.toEqual([]);
+		await Promise.all([result, vi.runAllTimersAsync()]);
+		expect(fetch).toHaveBeenCalledTimes(2);
+	});
+
 	it("uses the NARS policy research dataset and only links official PDFs", async () => {
 		const report = {
 			BOOKNM: "돌봄 AI &amp; 정책",

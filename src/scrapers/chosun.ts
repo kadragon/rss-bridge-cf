@@ -86,7 +86,8 @@ export class ChosunScraper implements NewspaperScraper {
 	parseApi(json: unknown): ScrapedArticle[] {
 		if (!json || typeof json !== "object") return [];
 
-		return this.parseArcArticles((json as ArcApiResponse).content_elements ?? []);
+		const elements = (json as ArcApiResponse).content_elements;
+		return Array.isArray(elements) ? this.parseArcArticles(elements) : [];
 	}
 
 	private parseArcArticles(elements: ArcArticle[]): ScrapedArticle[] {
@@ -99,13 +100,10 @@ export class ChosunScraper implements NewspaperScraper {
 	}
 
 	private parseArcArticle(item: ArcArticle): ScrapedArticle | null {
-		const title = item.headlines?.basic;
+		const title = item?.headlines?.basic;
+		if (typeof title !== "string" || !title) return null;
 		const path = item.canonical_url ?? item.website_url;
-		if (!title || !path) return null;
-
-		if (!path.includes("/opinion/editorial/")) {
-			return null;
-		}
+		if (typeof path !== "string" || !path.includes(EDITORIAL_PATH)) return null;
 
 		const url = path.startsWith("http") ? path : `${CHOSUN_BASE}${path}`;
 		const summary = item.description?.basic ?? null;
@@ -114,8 +112,8 @@ export class ChosunScraper implements NewspaperScraper {
 		return {
 			title: stripEditorialLabel(title),
 			url,
-			summary: summary ? summary.slice(0, 200) : null,
-			published_at: parseDate(dateStr),
+			summary: typeof summary === "string" && summary ? summary.slice(0, 200) : null,
+			published_at: parseDate(typeof dateStr === "string" ? dateStr : undefined),
 		};
 	}
 

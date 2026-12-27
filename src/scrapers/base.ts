@@ -24,7 +24,10 @@ export async function fetchWithRetry(
 
 	for (let attempt = 0; attempt <= maxRetries; attempt++) {
 		try {
-			const response = await fetch(url, mergedOptions);
+			const response = await fetch(url, {
+				...mergedOptions,
+				signal: options.signal ?? AbortSignal.timeout(15_000),
+			});
 			if (response.ok) {
 				return response;
 			}
@@ -60,20 +63,20 @@ export function selectPendingSummaries(
 export function parseDate(dateStr?: string | null): string {
 	if (!dateStr) return toKstIso(new Date());
 
-	// "2026.03.14 00:34" or "2026-03-14 00:34" (no timezone → KST)
-	const localMatch = dateStr.match(
-		/^(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?$/,
-	);
+	// Date-only listings use KST midnight.
+	const localMatch = dateStr
+		.trim()
+		.match(
+			/^(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?)?$/,
+		);
 	if (localMatch) {
-		const [, y, m, d, h, min, sec] = localMatch;
-		return `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}T${h.padStart(2, "0")}:${min}:${sec ?? "00"}+09:00`;
-	}
-
-	// "2026-03-14" (date only → KST midnight)
-	const dateOnlyMatch = dateStr.match(/^(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})$/);
-	if (dateOnlyMatch) {
-		const [, y, m, d] = dateOnlyMatch;
-		return `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}T00:00:00+09:00`;
+		const [, y, m, d, h = "00", min = "00", sec = "00"] = localMatch;
+		const kst = `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}T${h.padStart(2, "0")}:${min}:${sec}+09:00`;
+		// Date can normalize an impossible day into the next month.
+		const parsed = new Date(kst);
+		return Number.isFinite(parsed.getTime()) && toKstIso(parsed) === kst
+			? kst
+			: toKstIso(new Date());
 	}
 
 	// RFC 2822 or ISO with timezone — parse normally then format as KST

@@ -62,7 +62,12 @@ export async function fillOpinionPreviews(
 	missing: ScrapedArticle[],
 	stored: Map<string, boolean>,
 ) {
-	const candidates = missing.filter(({ url }) => URL.parse(url)?.origin === origin);
+	const seen = new Set<string>();
+	const candidates = missing.filter(({ url }) => {
+		if (seen.has(url) || URL.parse(url)?.origin !== origin) return false;
+		seen.add(url);
+		return true;
+	});
 	const pending = selectPendingSummaries(candidates, stored, {
 		limit: MAX_PER_PAPER,
 		hourlyStep: 1,

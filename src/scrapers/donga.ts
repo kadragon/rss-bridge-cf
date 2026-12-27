@@ -22,11 +22,7 @@ export class DongaScraper implements NewspaperScraper {
 	}
 
 	private parseItem({ title, link, pubDate, description }: RssItem): ScrapedArticle | null {
-		if (!title || !link) return null;
-
-		const isSasul = title.includes("[사설]") || title.includes("사설");
-
-		if (!isSasul) return null;
+		if (!title?.startsWith("[사설]") || !link) return null;
 
 		const cleanTitle = stripEditorialLabel(title);
 

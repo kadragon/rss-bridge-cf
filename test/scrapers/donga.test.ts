@@ -38,6 +38,16 @@ describe("DongaScraper", () => {
 		expect(articles).toHaveLength(2);
 	});
 
+	it("keeps RSS items with XML attributes in listing order", () => {
+		const xml = sampleRss.replace("<item>", '<item xml:lang="ko">');
+		expect(scraper.parse(xml)).toEqual(scraper.parse(sampleRss));
+	});
+
+	it("does not mistake ordinary uses of 사설 for an editorial label", () => {
+		const xml = sampleRss.replace("스포츠 소식", "사설 구급차 운영 실태");
+		expect(scraper.parse(xml)).toEqual(scraper.parse(sampleRss));
+	});
+
 	it("strips [사설] prefix from title", () => {
 		const articles = scraper.parse(sampleRss);
 		expect(articles[0].title).toBe("경제 위기 대응, 정부의 역할이 중요하다");

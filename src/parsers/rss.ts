@@ -9,7 +9,7 @@ export interface RssItem {
 
 /** Reads items in document order. Entities are decoded except inside CDATA. */
 export function parseRssItems(xml: string): RssItem[] {
-	return Array.from(xml.matchAll(/<item>([\s\S]*?)<\/item>/gi), ([, item]) => ({
+	return Array.from(xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi), ([, item]) => ({
 		title: extractTag(item, "title"),
 		link: extractTag(item, "link"),
 		pubDate: extractTag(item, "pubDate"),

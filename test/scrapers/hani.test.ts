@@ -41,6 +41,15 @@ describe("HaniScraper", () => {
 			});
 		});
 
+		it("keeps later articles after a malformed entry in the Next.js listing", () => {
+			const html = nextData([
+				{ title: "첫 기사", url: "/arti/opinion/editorial/1.html" },
+				{ title: "잘못된 링크", url: 2 },
+				{ title: "다음 기사", url: "/arti/opinion/editorial/3.html" },
+			]);
+			expect(scraper.parse(html).map(({ title }) => title)).toEqual(["첫 기사", "다음 기사"]);
+		});
+
 		it("stores the prologue as capped plain text", () => {
 			const item = (id: number, prologue: string) => ({
 				title: `제목 ${id}`,

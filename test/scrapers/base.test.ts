@@ -15,6 +15,13 @@ describe("fetchWithRetry", () => {
 		vi.restoreAllMocks();
 	});
 
+	it("bounds newspaper requests even without a caller-supplied timeout", async () => {
+		const fetch = vi.fn(async (_url: string, _options: RequestInit) => new Response("ok"));
+		vi.stubGlobal("fetch", fetch);
+		await fetchWithRetry("https://example.org");
+		expect(fetch.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+	});
+
 	it("cancels each error body before retrying or reporting the HTTP error", async () => {
 		vi.useFakeTimers();
 		vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -53,6 +60,11 @@ describe("parseDate", () => {
 		expect(result).toBe("2026-03-14T00:34:56+09:00");
 	});
 
+	it("keeps fractional local timestamps in KST and respects explicit offsets", () => {
+		expect(parseDate("2026-12-31T23:59:59.123")).toBe("2026-12-31T23:59:59+09:00");
+		expect(parseDate("2026-12-31T23:59:59.123Z")).toBe("2027-01-01T08:59:59+09:00");
+	});
+
 	it("parses date-only as KST midnight", () => {
 		const result = parseDate("2026-03-14");
 		expect(result).toBe("2026-03-14T00:00:00+09:00");
@@ -74,6 +86,19 @@ describe("parseDate", () => {
 		const result = parseDate("2026-03-14T00:00:00Z");
 		expect(result).toBe("2026-03-14T09:00:00+09:00");
 	});
+
+	it.each(["2026-02-29", "2026.04.31 12:30", "2026-12-31 25:00"])(
+		"falls back to KST now for an impossible local date or time %s",
+		(value) => {
+			vi.useFakeTimers();
+			try {
+				vi.setSystemTime(new Date("2026-12-31T15:04:05Z"));
+				expect(parseDate(value)).toBe("2027-01-01T00:04:05+09:00");
+			} finally {
+				vi.useRealTimers();
+			}
+		},
+	);
 
 	it("returns KST now for invalid date", () => {
 		const result = parseDate("invalid");
