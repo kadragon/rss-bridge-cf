@@ -52,6 +52,17 @@ describe("ChosunScraper", () => {
 			expect(articles[0].summary).toBe("엔드포인트 회귀 테스트용 요약문");
 		});
 
+		it("uses the website URL when the canonical field is blank", () => {
+			const story = {
+				headlines: { basic: "사설 제목" },
+				canonical_url: " ",
+				website_url: "/opinion/editorial/2026/04/25/ABC/",
+			};
+			expect(scraper.parseApi({ content_elements: [story] })).toMatchObject([
+				{ url: "https://www.chosun.com/opinion/editorial/2026/04/25/ABC/" },
+			]);
+		});
+
 		it("filters out non-editorial opinion urls", () => {
 			const json = {
 				content_elements: [
