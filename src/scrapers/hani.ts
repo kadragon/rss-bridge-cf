@@ -55,14 +55,15 @@ export class HaniScraper implements NewspaperScraper {
 	}
 
 	private mapNextDataArticle(item: NextDataArticle): ScrapedArticle | null {
-		const title = item.title ? cleanText(item.title).trim() : null;
-		if (!title || !item.url) return null;
+		if (typeof item?.title !== "string" || typeof item.url !== "string" || !item.url) return null;
+		const title = cleanText(item.title);
+		if (!title) return null;
 
 		return {
 			title,
 			url: item.url.startsWith("http") ? item.url : `${this.origin}${item.url}`,
 			summary: toPlainSummary(item.prologue),
-			published_at: parseDate(item.createDate),
+			published_at: parseDate(typeof item.createDate === "string" ? item.createDate : undefined),
 		};
 	}
 
