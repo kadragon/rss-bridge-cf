@@ -82,6 +82,19 @@ describe("parseDate", () => {
 		expect(result).toBe("2026-03-14T09:00:00+09:00");
 	});
 
+	it.each(["2026-02-29", "2026.04.31 12:30", "2026-12-31 25:00"])(
+		"falls back to KST now for an impossible local date or time %s",
+		(value) => {
+			vi.useFakeTimers();
+			try {
+				vi.setSystemTime(new Date("2026-12-31T15:04:05Z"));
+				expect(parseDate(value)).toBe("2027-01-01T00:04:05+09:00");
+			} finally {
+				vi.useRealTimers();
+			}
+		},
+	);
+
 	it("returns KST now for invalid date", () => {
 		const result = parseDate("invalid");
 		expect(result).toMatch(/\+09:00$/);
