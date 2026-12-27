@@ -28,7 +28,6 @@ async function listing(url: string, body?: string): Promise<Row> {
 	const response = await fetchWithRetry(
 		url,
 		{
-			signal: AbortSignal.timeout(15000),
 			...(body && {
 				method: "POST",
 				headers: { "Content-Type": "application/x-www-form-urlencoded" },

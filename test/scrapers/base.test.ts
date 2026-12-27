@@ -15,6 +15,13 @@ describe("fetchWithRetry", () => {
 		vi.restoreAllMocks();
 	});
 
+	it("bounds newspaper requests even without a caller-supplied timeout", async () => {
+		const fetch = vi.fn(async (_url: string, _options: RequestInit) => new Response("ok"));
+		vi.stubGlobal("fetch", fetch);
+		await fetchWithRetry("https://example.org");
+		expect(fetch.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+	});
+
 	it("cancels each error body before retrying or reporting the HTTP error", async () => {
 		vi.useFakeTimers();
 		vi.spyOn(console, "warn").mockImplementation(() => {});

@@ -24,7 +24,10 @@ export async function fetchWithRetry(
 
 	for (let attempt = 0; attempt <= maxRetries; attempt++) {
 		try {
-			const response = await fetch(url, mergedOptions);
+			const response = await fetch(url, {
+				...mergedOptions,
+				signal: options.signal ?? AbortSignal.timeout(15_000),
+			});
 			if (response.ok) {
 				return response;
 			}
