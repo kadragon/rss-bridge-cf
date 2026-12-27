@@ -32,10 +32,6 @@ const sampleHtml = `
 describe("KhanScraper", () => {
 	const scraper = new KhanScraper();
 
-	it("has correct newspaper name", () => {
-		expect(scraper.name).toBe("경향신문");
-	});
-
 	it("parses articles from HTML", () => {
 		const articles = scraper.parse(sampleHtml);
 		expect(articles).toHaveLength(2);

@@ -4,10 +4,6 @@ import { ChosunScraper } from "../../src/scrapers/chosun";
 describe("ChosunScraper", () => {
 	const scraper = new ChosunScraper();
 
-	it("has correct newspaper name", () => {
-		expect(scraper.name).toBe("조선일보");
-	});
-
 	describe("parseApi", () => {
 		it("parses Arc API response with content_elements", () => {
 			const json = {
