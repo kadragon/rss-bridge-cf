@@ -60,6 +60,11 @@ describe("parseDate", () => {
 		expect(result).toBe("2026-03-14T00:34:56+09:00");
 	});
 
+	it("keeps fractional local timestamps in KST and respects explicit offsets", () => {
+		expect(parseDate("2026-12-31T23:59:59.123")).toBe("2026-12-31T23:59:59+09:00");
+		expect(parseDate("2026-12-31T23:59:59.123Z")).toBe("2027-01-01T08:59:59+09:00");
+	});
+
 	it("parses date-only as KST midnight", () => {
 		const result = parseDate("2026-03-14");
 		expect(result).toBe("2026-03-14T00:00:00+09:00");

@@ -64,9 +64,11 @@ export function parseDate(dateStr?: string | null): string {
 	if (!dateStr) return toKstIso(new Date());
 
 	// Date-only listings use KST midnight.
-	const localMatch = dateStr.match(
-		/^(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/,
-	);
+	const localMatch = dateStr
+		.trim()
+		.match(
+			/^(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?)?$/,
+		);
 	if (localMatch) {
 		const [, y, m, d, h = "00", min = "00", sec = "00"] = localMatch;
 		const kst = `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}T${h.padStart(2, "0")}:${min}:${sec}+09:00`;
