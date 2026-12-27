@@ -73,10 +73,10 @@ function titleKey(title: string): string {
 }
 
 /** Older Google News rows kept the publisher name that Google News appends to headlines. */
-function unsuffixedTitleKey(title: string, newspaper: string): string {
+function storedTitleKeys(title: string, newspaper: string): string[] {
 	const key = titleKey(title);
 	const suffix = ` - ${newspaper}`;
-	return key.endsWith(suffix) ? key.slice(0, -suffix.length) : key;
+	return key.endsWith(suffix) ? [key, key.slice(0, -suffix.length)] : [key];
 }
 
 /**
@@ -98,9 +98,7 @@ export async function insertUnstoredTitles(
 		)
 		.bind(newspaper)
 		.all<{ title: string }>();
-	const seen = new Set(
-		results.flatMap(({ title }) => [titleKey(title), unsuffixedTitleKey(title, newspaper)]),
-	);
+	const seen = new Set(results.flatMap(({ title }) => storedTitleKeys(title, newspaper)));
 	const unstored = articles.filter(({ title }) => {
 		const key = titleKey(title);
 		if (seen.has(key)) return false;
@@ -233,11 +231,12 @@ async function removeFallbackCopies(db: D1Database, newspaper: string): Promise<
 		.all<{ id: number; title: string }>();
 	const wrappedIds = new Set(wrapped.map((row) => row.id));
 	const published = new Set(
-		visible.filter((row) => !wrappedIds.has(row.id)).map((row) => titleKey(row.title)),
+		visible
+			.filter((row) => !wrappedIds.has(row.id))
+			.flatMap(({ title }) => storedTitleKeys(title, newspaper)),
 	);
-	const copies = wrapped.filter(
-		({ title }) =>
-			published.has(titleKey(title)) || published.has(unsuffixedTitleKey(title, newspaper)),
+	const copies = wrapped.filter(({ title }) =>
+		storedTitleKeys(title, newspaper).some((key) => published.has(key)),
 	);
 	if (copies.length === 0) return 0;
 

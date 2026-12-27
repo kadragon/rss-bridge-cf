@@ -310,6 +310,19 @@ describe("Scrape reconciliation", () => {
 		},
 	);
 
+	it("removes old Google copies matching a suffixed headline before a correction", async () => {
+		const paper = feedSources.chosun;
+		const story = { ...article("story", 48, paper), title: "Original - 조선일보" };
+		const copy = {
+			...story,
+			url: "https://news.google.com/rss/articles/archive",
+			title: "Original",
+		};
+		await insertArticles(db, paper, [story, copy]);
+		await applyScrapeResults(db, paper, [{ ...story, title: "Corrected" }]);
+		expect(await removedTitles()).toEqual([copy.title]);
+	});
+
 	it("matches fallback headlines after a publisher corrects an existing story", async () => {
 		const paper = feedSources.chosun;
 		const original = { ...article("original", 48, paper), summary: "Preview" };
