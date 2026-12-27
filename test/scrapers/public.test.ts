@@ -120,5 +120,7 @@ describe("Public listings", () => {
 		const query = new URL(fetch.mock.calls[0][0]).searchParams;
 		expect(query.get("facet_case_class")).toBe(encodeURIComponent("일반행정"));
 		expect(query.get("search_kind")).toBe("2");
+		expect(query.get("param_orderby_item")).toBe("DECI_DATE");
+		expect(query.get("param_lib_orderby")).toBe("DESC");
 	});
 });

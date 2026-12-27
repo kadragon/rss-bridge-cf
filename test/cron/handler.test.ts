@@ -271,12 +271,13 @@ describe("Hourly feed collection", () => {
 			{ name: "대법원 주요판결 일반행정", scrape: async () => [scourt] },
 		]);
 		vi.spyOn(DamoangScraper.prototype, "scrape").mockResolvedValue({
-			articles: [],
+			articles: [article("damoang")],
 			fetchDetails: false,
 		});
 		const fetch = vi.fn();
 		vi.stubGlobal("fetch", fetch);
 		const result = await handleCron(db);
+		expect(result.totalInserted).toBe(3);
 		expect(result.results.map((item) => item.error)).toEqual([
 			"timeout",
 			undefined,

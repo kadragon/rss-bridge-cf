@@ -54,7 +54,8 @@ describe("Damoang News", () => {
 				summary: null,
 			},
 		];
-		expect(parsePostsFromResponse(list(123, 123))).toEqual(expected);
+		const duplicate = list(123).replace("News & more", "Later copy");
+		expect(parsePostsFromResponse(`${list(123, 123)}\n${duplicate}`)).toEqual(expected);
 		expect(parseDamoangRss(item + item)).toEqual(expected);
 	});
 

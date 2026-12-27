@@ -63,9 +63,19 @@ describe("DongaScraper", () => {
 		expect(articles[0].summary).toContain("경제 위기");
 	});
 
-	it("parses published_at as ISO date", () => {
-		const articles = scraper.parse(sampleRss);
-		expect(articles[0].published_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+	it("preserves publication times and decodes query parameters in editorial links", () => {
+		expect(scraper.parse(sampleRss)[0].published_at).toBe("2026-03-14T00:00:00+09:00");
+		const xml = `<item>
+			<title>[사설] 제목</title>
+			<link>https://www.donga.com/news/1?a=1&amp;b=2</link>
+			<pubDate>Fri, 13 Mar 2026 16:30:00 GMT</pubDate>
+		</item>`;
+		expect(scraper.parse(xml)).toMatchObject([
+			{
+				url: "https://www.donga.com/news/1?a=1&b=2",
+				published_at: "2026-03-14T01:30:00+09:00",
+			},
+		]);
 	});
 
 	it("returns empty array for empty RSS", () => {
