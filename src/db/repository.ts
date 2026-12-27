@@ -14,14 +14,15 @@ export async function insertArticles(
 		return 0;
 	}
 
+	const scrapedAt = toKstIso(new Date());
 	const statement = db.prepare(
-		`INSERT INTO articles (newspaper, title, url, summary, published_at)
-		 VALUES (?, ?, ?, ?, ?)
+		`INSERT INTO articles (newspaper, title, url, summary, published_at, scraped_at)
+		 VALUES (?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(url) DO UPDATE SET
-		   title = CASE WHEN ?6 THEN excluded.title ELSE articles.title END,
+		   title = CASE WHEN ?7 THEN excluded.title ELSE articles.title END,
 		   summary = COALESCE(NULLIF(articles.summary, ''), excluded.summary, articles.summary)
 		 WHERE articles.newspaper = excluded.newspaper
-		   AND ((?6 AND articles.title <> excluded.title)
+		   AND ((?7 AND articles.title <> excluded.title)
 		        OR (excluded.summary IS NOT NULL
 		            AND (articles.summary IS NULL OR (articles.summary = '' AND excluded.summary <> ''))))`,
 	);
@@ -33,6 +34,7 @@ export async function insertArticles(
 			article.url,
 			article.summary,
 			article.published_at,
+			scrapedAt,
 			Number(refreshTitles && article.title !== ""),
 		),
 	);

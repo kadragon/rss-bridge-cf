@@ -266,6 +266,14 @@ describe("Scrape reconciliation", () => {
 		]);
 	});
 
+	it("records the collection time in KST on insert", async () => {
+		const before = toKstIso(new Date());
+		await insertArticles(db, name, [article("fresh")]);
+		const time = await db.prepare("SELECT scraped_at FROM articles").first<string>("scraped_at");
+		expect(time).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+09:00$/);
+		expect(time && time >= before && time <= toKstIso(new Date())).toBe(true);
+	});
+
 	it("reads visible articles for each feed, newest first and within the limit", async () => {
 		const khan = "경향신문";
 		const { damoang } = feedSources;
