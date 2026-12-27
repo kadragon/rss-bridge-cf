@@ -27,17 +27,28 @@ export async function insertArticles(
 		            AND (articles.summary IS NULL OR (articles.summary = '' AND excluded.summary <> ''))))`,
 	);
 
-	const batch = articles.map((article) =>
-		statement.bind(
-			newspaper,
-			article.title,
-			article.url,
-			article.summary,
-			article.published_at,
-			scrapedAt,
-			Number(refreshTitles && article.title !== ""),
-		),
+	// Google News may still use a previous headline after the publisher corrects it.
+	const rememberTitle = db.prepare(
+		`INSERT INTO article_title_aliases (article_id, title)
+		 SELECT id, title FROM articles WHERE newspaper = ? AND url = ? AND title <> ?
+		 ON CONFLICT(article_id, title) DO NOTHING`,
 	);
+	const batch: D1PreparedStatement[] = [];
+	for (const article of articles) {
+		const refresh = refreshTitles && article.title !== "";
+		if (refresh) batch.push(rememberTitle.bind(newspaper, article.url, article.title));
+		batch.push(
+			statement.bind(
+				newspaper,
+				article.title,
+				article.url,
+				article.summary,
+				article.published_at,
+				scrapedAt,
+				Number(refresh),
+			),
+		);
+	}
 
 	const urls = [...new Set(articles.map((article) => article.url))];
 	const countStored = db
@@ -78,7 +89,13 @@ export async function insertUnstoredTitles(
 	articles: ScrapedArticle[],
 ): Promise<number> {
 	const { results } = await db
-		.prepare("SELECT title FROM articles WHERE newspaper = ?")
+		.prepare(
+			`SELECT title FROM articles WHERE newspaper = ?1
+			 UNION ALL
+			 SELECT aliases.title FROM article_title_aliases AS aliases
+			 JOIN articles ON articles.id = aliases.article_id
+			 WHERE articles.newspaper = ?1`,
+		)
 		.bind(newspaper)
 		.all<{ title: string }>();
 	const seen = new Set(
@@ -202,7 +219,13 @@ async function removeFallbackCopies(db: D1Database, newspaper: string): Promise<
 	if (wrapped.length === 0) return 0;
 
 	const { results: visible } = await db
-		.prepare("SELECT id, title FROM articles WHERE newspaper = ? AND removed_at IS NULL")
+		.prepare(
+			`SELECT id, title FROM articles WHERE newspaper = ?1 AND removed_at IS NULL
+			 UNION ALL
+			 SELECT articles.id, aliases.title FROM article_title_aliases AS aliases
+			 JOIN articles ON articles.id = aliases.article_id
+			 WHERE articles.newspaper = ?1 AND articles.removed_at IS NULL`,
+		)
 		.bind(newspaper)
 		.all<{ id: number; title: string }>();
 	const wrappedIds = new Set(wrapped.map((row) => row.id));

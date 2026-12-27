@@ -274,6 +274,37 @@ describe("Scrape reconciliation", () => {
 		expect(time && time >= before && time <= toKstIso(new Date())).toBe(true);
 	});
 
+	it("matches stale Google links after successive Chosun corrections", async () => {
+		const paper = feedSources.chosun;
+		const original = article("original", 48, paper);
+		const revised = { ...original, title: "Revision" };
+		const current = { ...original, title: "Current" };
+		for (const story of [original, revised, current]) {
+			await applyScrapeResults(db, paper, [story]);
+		}
+
+		const wrappers = [original, revised].map((story, index) => ({
+			...story,
+			url: `https://news.google.com/rss/articles/stale-${index}`,
+		}));
+		expect(await insertUnstoredTitles(db, paper, wrappers)).toBe(0);
+	});
+
+	it("removes an older Google copy when the publisher returns with a corrected title", async () => {
+		const paper = feedSources.chosun;
+		const original = article("original", 48, paper);
+		const copy = { ...original, url: "https://news.google.com/rss/articles/stale" };
+		await insertArticles(db, paper, [original, copy]);
+
+		const corrected = { ...original, title: "Current" };
+		expect(await applyScrapeResults(db, paper, [corrected])).toEqual({
+			inserted: 0,
+			removed: 1,
+			restored: 0,
+		});
+		expect(await removedTitles()).toEqual([original.title]);
+	});
+
 	it("reads visible articles for each feed, newest first and within the limit", async () => {
 		const khan = "경향신문";
 		const { damoang } = feedSources;
