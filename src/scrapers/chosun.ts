@@ -111,13 +111,16 @@ export class ChosunScraper implements NewspaperScraper {
 
 		const url = path.startsWith("http") ? path : `${CHOSUN_BASE}${path}`;
 		const summary = item.description?.basic ?? null;
-		const dateStr = item.first_publish_date ?? item.display_date ?? item.publish_date;
+		const dateStr =
+			nonBlank(item.first_publish_date) ??
+			nonBlank(item.display_date) ??
+			nonBlank(item.publish_date);
 
 		return {
 			title: stripEditorialLabel(title),
 			url,
 			summary: typeof summary === "string" && summary ? summary.slice(0, 200) : null,
-			published_at: parseDate(typeof dateStr === "string" ? dateStr : undefined),
+			published_at: parseDate(dateStr),
 		};
 	}
 

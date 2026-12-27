@@ -63,6 +63,29 @@ describe("ChosunScraper", () => {
 			]);
 		});
 
+		it("uses the first available publication time even when earlier fields are blank", () => {
+			const story = {
+				headlines: { basic: "사설 제목" },
+				canonical_url: "/opinion/editorial/1/",
+				first_publish_date: "2026-04-24T16:30:00Z",
+				display_date: "2026-04-25T00:00:00Z",
+				publish_date: "2026-04-25T01:00:00Z",
+			};
+			const content_elements = [
+				story,
+				{ ...story, canonical_url: "/opinion/editorial/2/", first_publish_date: "" },
+				{
+					...story,
+					canonical_url: "/opinion/editorial/3/",
+					first_publish_date: "",
+					display_date: " ",
+				},
+			];
+			expect(scraper.parseApi({ content_elements }).map((article) => article.published_at)).toEqual(
+				["2026-04-25T01:30:00+09:00", "2026-04-25T09:00:00+09:00", "2026-04-25T10:00:00+09:00"],
+			);
+		});
+
 		it("filters out non-editorial opinion urls", () => {
 			const json = {
 				content_elements: [
