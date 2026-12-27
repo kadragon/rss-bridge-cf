@@ -323,6 +323,14 @@ describe("Scrape reconciliation", () => {
 		expect(await removedTitles()).toEqual([copy.title]);
 	});
 
+	it("uses the same 24-hour removal window for legacy UTC and KST rows", async () => {
+		const utc = { ...article("utc"), published_at: new Date(Date.now() - 23 * HOUR).toISOString() };
+		const kept = article("kept");
+		await applyScrapeResults(db, name, [utc, article("kst", 23), kept]);
+		await applyScrapeResults(db, name, [kept]);
+		expect(await removedTitles()).toEqual(["kst", "utc"]);
+	});
+
 	it("matches fallback headlines after a publisher corrects an existing story", async () => {
 		const paper = feedSources.chosun;
 		const original = { ...article("original", 48, paper), summary: "Preview" };

@@ -181,7 +181,7 @@ async function markRemovedArticles(
 					`UPDATE articles
 			 SET removed_at = ?
 			 WHERE newspaper = ?
-			   AND published_at >= ?
+			   AND julianday(published_at) >= julianday(?)
 			   AND url NOT IN (SELECT value FROM json_each(?))
 			   AND removed_at IS NULL`,
 				)
