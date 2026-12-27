@@ -40,6 +40,7 @@ function nonBlank(value: unknown): string | undefined {
 export class ChosunScraper implements NewspaperScraper {
 	readonly name = newspaperSources.chosun;
 	readonly origin = CHOSUN_BASE;
+	incomplete = false;
 
 	async scrape(): Promise<ScrapedArticle[]> {
 		const apiArticles = await this.tryListing("API", async () => {
@@ -96,6 +97,7 @@ export class ChosunScraper implements NewspaperScraper {
 
 	private parseArcArticles(elements: ArcArticle[]): ScrapedArticle[] {
 		const articles: ScrapedArticle[] = [];
+		this.incomplete = false;
 		for (const item of elements) {
 			const article = this.parseArcArticle(item);
 			if (article) articles.push(article);
@@ -104,10 +106,13 @@ export class ChosunScraper implements NewspaperScraper {
 	}
 
 	private parseArcArticle(item: ArcArticle): ScrapedArticle | null {
-		const title = item?.headlines?.basic;
-		if (typeof title !== "string" || !title) return null;
-		const path = nonBlank(item.canonical_url) ?? nonBlank(item.website_url);
-		if (!path?.includes(EDITORIAL_PATH)) return null;
+		const path = nonBlank(item?.canonical_url) ?? nonBlank(item?.website_url);
+		if (path && !path.includes(EDITORIAL_PATH)) return null;
+		const title = stripEditorialLabel(nonBlank(item?.headlines?.basic) ?? "");
+		if (!path || !title) {
+			this.incomplete = true;
+			return null;
+		}
 
 		const url = path.startsWith("http") ? path : `${CHOSUN_BASE}${path}`;
 		const summary = item.description?.basic ?? null;
@@ -117,7 +122,7 @@ export class ChosunScraper implements NewspaperScraper {
 			nonBlank(item.publish_date);
 
 		return {
-			title: stripEditorialLabel(title),
+			title,
 			url,
 			summary: typeof summary === "string" && summary ? summary.slice(0, 200) : null,
 			published_at: parseDate(dateStr),

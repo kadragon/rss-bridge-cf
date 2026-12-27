@@ -169,23 +169,26 @@ async function markRemovedArticles(
 	db: D1Database,
 	newspaper: string,
 	activeUrls: string[],
+	incomplete: boolean,
 ): Promise<{ removed: number; restored: number }> {
 	const now = toKstIso(new Date());
 	const cutoffDate = toKstIso(new Date(Date.now() - 86_400_000));
 	// One bound value for the whole listing: D1 allows 100 bound parameters per query
 	const activeUrlsJson = JSON.stringify(activeUrls);
 
-	const removeResult = await db
-		.prepare(
-			`UPDATE articles
+	const removeResult = incomplete
+		? null
+		: await db
+				.prepare(
+					`UPDATE articles
 			 SET removed_at = ?
 			 WHERE newspaper = ?
 			   AND published_at >= ?
 			   AND url NOT IN (SELECT value FROM json_each(?))
 			   AND removed_at IS NULL`,
-		)
-		.bind(now, newspaper, cutoffDate, activeUrlsJson)
-		.run();
+				)
+				.bind(now, newspaper, cutoffDate, activeUrlsJson)
+				.run();
 
 	const restoreResult = await db
 		.prepare(
@@ -199,7 +202,7 @@ async function markRemovedArticles(
 		.run();
 
 	return {
-		removed: removeResult.meta.changes ?? 0,
+		removed: removeResult?.meta.changes ?? 0,
 		restored: restoreResult.meta.changes ?? 0,
 	};
 }
@@ -258,13 +261,14 @@ export async function applyScrapeResults(
 	db: D1Database,
 	newspaper: string,
 	articles: ScrapedArticle[],
+	incomplete = false,
 ): Promise<{ inserted: number; removed: number; restored: number }> {
 	if (articles.length === 0) return { inserted: 0, removed: 0, restored: 0 };
 
 	// Only a publisher listing can correct the headlines used to match fallback copies.
 	const inserted = await insertArticles(db, newspaper, articles, newspaper === feedSources.chosun);
 	const activeUrls = articles.map((a) => a.url);
-	const { removed, restored } = await markRemovedArticles(db, newspaper, activeUrls);
+	const { removed, restored } = await markRemovedArticles(db, newspaper, activeUrls, incomplete);
 	const copies = await removeFallbackCopies(db, newspaper);
 	return { inserted, removed: removed + copies, restored };
 }

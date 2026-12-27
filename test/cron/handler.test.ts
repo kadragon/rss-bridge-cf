@@ -117,7 +117,7 @@ describe("Hourly feed collection", () => {
 			"짧은 글",
 			null,
 		]);
-		expect(applyScrapeResults).toHaveBeenCalledWith(db, name, articles);
+		expect(applyScrapeResults).toHaveBeenCalledWith(db, name, articles, false);
 	});
 
 	it("fetches fresh previews first and rotates retries one position per hour", async () => {
@@ -178,7 +178,7 @@ describe("Hourly feed collection", () => {
 			],
 		});
 		expect(storedSummaries).toHaveBeenCalledTimes(2);
-		expect(applyScrapeResults).toHaveBeenCalledExactlyOnceWith(db, "한겨레", [article]);
+		expect(applyScrapeResults).toHaveBeenCalledExactlyOnceWith(db, "한겨레", [article], false);
 		expect(insertArticles).not.toHaveBeenCalled();
 	});
 
