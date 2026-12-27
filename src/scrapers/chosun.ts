@@ -96,13 +96,23 @@ export class ChosunScraper implements NewspaperScraper {
 	}
 
 	private parseArcArticles(elements: ArcArticle[]): ScrapedArticle[] {
-		const articles: ScrapedArticle[] = [];
+		const byUrl = new Map<string, { article: ScrapedArticle; canonical: boolean }>();
 		this.incomplete = false;
 		for (const item of elements) {
 			const article = this.parseArcArticle(item);
-			if (article) articles.push(article);
+			if (!article) continue;
+
+			// A website-only duplicate must not undo a canonical headline correction.
+			const canonical = !!nonBlank(item.canonical_url);
+			const previous = byUrl.get(article.url);
+			if (previous && (previous.canonical || !canonical)) {
+				previous.article.summary ??= article.summary;
+			} else {
+				article.summary ??= previous?.article.summary ?? null;
+				byUrl.set(article.url, { article, canonical });
+			}
 		}
-		return articles;
+		return Array.from(byUrl.values(), ({ article }) => article);
 	}
 
 	private parseArcArticle(item: ArcArticle): ScrapedArticle | null {

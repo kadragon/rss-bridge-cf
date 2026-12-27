@@ -288,6 +288,28 @@ describe("Scrape reconciliation", () => {
 		});
 	});
 
+	it.each([true, false])(
+		"prefers the canonical headline with website-only duplicate first=%s",
+		async (first) => {
+			const scraper = new ChosunScraper();
+			const path = "/opinion/editorial/a/";
+			const current = { headlines: { basic: "[사설] Current" }, canonical_url: path };
+			const stale = {
+				headlines: { basic: "[사설] Previous" },
+				canonical_url: " ",
+				website_url: path,
+				description: { basic: "Preview" },
+			};
+			const listing = scraper.parseApi({
+				content_elements: first ? [stale, current] : [current, stale],
+			});
+			await applyScrapeResults(db, scraper.name, listing);
+			expect(await getAllArticlesForFeed(db, 50, "chosun")).toMatchObject([
+				{ title: "Current", summary: "Preview" },
+			]);
+		},
+	);
+
 	it("matches fallback headlines after a publisher corrects an existing story", async () => {
 		const paper = feedSources.chosun;
 		const original = { ...article("original", 48, paper), summary: "Preview" };
