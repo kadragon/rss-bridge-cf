@@ -1,5 +1,6 @@
-import { cleanText, decodeEntities, toKstIso } from "../scrapers/base";
+import { cleanText, toKstIso } from "../scrapers/base";
 import type { ScrapedArticle } from "../scrapers/types";
+import { parseRssItems } from "./rss";
 
 // SvelteKit sends indexed data arrays in page nodes and deferred JSON lines.
 function* dataArrays(text: string): Generator<unknown[]> {
@@ -86,18 +87,9 @@ export function parseContentFromResponse(text: string): string | null {
 
 export function parseDamoangRss(xml: string): ScrapedArticle[] {
 	const articles = new Map<number, ScrapedArticle>();
-	for (const [, row] of xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)) {
-		const link = row.match(/<link>([^<]+)<\/link>/i)?.[1].trim();
+	for (const { link, title, pubDate } of parseRssItems(xml)) {
 		const id = link?.match(/^https:\/\/damoang\.net\/new\/(\d+)\/?(?:[?#].*)?$/)?.[1];
-		const title = row.match(/<title>([\s\S]*?)<\/title>/i)?.[1].trim();
-		const date = row.match(/<pubDate>([^<]+)<\/pubDate>/i)?.[1].trim();
-		if (id && title)
-			addPost(
-				articles,
-				Number(id),
-				title.match(/^<!\[CDATA\[([\s\S]*)\]\]>$/)?.[1] ?? decodeEntities(title),
-				date,
-			);
+		if (id) addPost(articles, Number(id), title, pubDate);
 		if (articles.size === 50) break;
 	}
 	return [...articles.values()];

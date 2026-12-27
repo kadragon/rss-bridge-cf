@@ -58,6 +58,17 @@ describe("Damoang News", () => {
 		expect(parseDamoangRss(item + item)).toEqual(expected);
 	});
 
+	it("keeps the canonical post and literal title when the fallback feed uses CDATA", () => {
+		const xml = `<item>
+			<title><![CDATA[News &amp; more]]></title>
+			<link><![CDATA[https://damoang.net/new/123/?from=rss#top]]></link>
+			<pubDate>Fri, 11 Dec 2026 16:30:00 GMT</pubDate>
+		</item>`;
+		expect(parseDamoangRss(xml)).toMatchObject([
+			{ title: "News &amp; more", url: "https://damoang.net/new/123" },
+		]);
+	});
+
 	it("skips notices, deletions, malformed references and invalid dates", () => {
 		expect(parsePostsFromResponse(`bad\n${list(200, 123, 201, -1)}`)).toHaveLength(1);
 		expect(parsePostsFromResponse(list(123).replace('"id":7', '"id":900'))).toEqual([]);
