@@ -78,7 +78,8 @@ describe("RSS subscriptions", () => {
 		expect(getAllArticlesForFeed).toHaveBeenCalledWith(db, 50, undefined);
 	});
 
-	it.each([...Object.keys(feedSources), "all"])("serves %s from storage only", async (source) => {
+	const channels = Object.entries({ ...feedSources, all: "전체 뉴스와 오피니언" });
+	it.each(channels)("serves %s from storage only", async (source, title) => {
 		const fetch = vi.fn();
 		vi.stubGlobal("fetch", fetch);
 		vi.mocked(getAllArticlesForFeed).mockResolvedValue([
@@ -88,6 +89,7 @@ describe("RSS subscriptions", () => {
 		const response = await request(`/${source}`);
 		expect(response.headers.get("content-type")).toContain("application/rss+xml");
 		const xml = await response.text();
+		expect(xml).toContain(`<title>${title}</title>`);
 		expect(xml).toContain("<link>https://github.com/kadragon/rss-bridge-cf</link>");
 		expect(getAllArticlesForFeed).toHaveBeenCalledWith(db, 50, source);
 		expect(fetch).not.toHaveBeenCalled();
@@ -96,6 +98,20 @@ describe("RSS subscriptions", () => {
 		expect(xml).toContain("]]&gt; &#39;quote&#39;");
 		expect(xml).toContain("<pubDate>Fri, 11 Dec 2026 16:30:00 GMT</pubDate>");
 		expect(xml).toContain(`<guid isPermaLink="true">${article.url}</guid>`);
+	});
+
+	it("identifies each article by its own source and complete link in the combined feed", async () => {
+		vi.mocked(getAllArticlesForFeed).mockResolvedValue([
+			{ ...article, newspaper: feedSources.scourt, url: "https://example.org/case?id=1&kind=2" },
+			article,
+		]);
+		const xml = await (await request("/all")).text();
+		const [, first, second] = xml.split("<item>");
+		const link = "https://example.org/case?id=1&amp;kind=2";
+		expect(first).toContain(`<link>${link}</link>`);
+		expect(first).toContain(`<guid isPermaLink="true">${link}</guid>`);
+		expect(first).toContain(`<category>${feedSources.scourt}</category>`);
+		expect(second).toContain(`<category>${article.newspaper}</category>`);
 	});
 
 	it("rejects unregistered sites before querying D1", async () => {

@@ -33,6 +33,10 @@ interface ArcApiResponse {
 	content_elements?: ArcArticle[];
 }
 
+function nonBlank(value: unknown): string | undefined {
+	return typeof value === "string" ? value.trim() || undefined : undefined;
+}
+
 export class ChosunScraper implements NewspaperScraper {
 	readonly name = newspaperSources.chosun;
 	readonly origin = CHOSUN_BASE;
@@ -102,18 +106,21 @@ export class ChosunScraper implements NewspaperScraper {
 	private parseArcArticle(item: ArcArticle): ScrapedArticle | null {
 		const title = item?.headlines?.basic;
 		if (typeof title !== "string" || !title) return null;
-		const path = item.canonical_url ?? item.website_url;
-		if (typeof path !== "string" || !path.includes(EDITORIAL_PATH)) return null;
+		const path = nonBlank(item.canonical_url) ?? nonBlank(item.website_url);
+		if (!path?.includes(EDITORIAL_PATH)) return null;
 
 		const url = path.startsWith("http") ? path : `${CHOSUN_BASE}${path}`;
 		const summary = item.description?.basic ?? null;
-		const dateStr = item.first_publish_date ?? item.display_date ?? item.publish_date;
+		const dateStr =
+			nonBlank(item.first_publish_date) ??
+			nonBlank(item.display_date) ??
+			nonBlank(item.publish_date);
 
 		return {
 			title: stripEditorialLabel(title),
 			url,
 			summary: typeof summary === "string" && summary ? summary.slice(0, 200) : null,
-			published_at: parseDate(typeof dateStr === "string" ? dateStr : undefined),
+			published_at: parseDate(dateStr),
 		};
 	}
 

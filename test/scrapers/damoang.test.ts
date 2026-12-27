@@ -54,8 +54,20 @@ describe("Damoang News", () => {
 				summary: null,
 			},
 		];
-		expect(parsePostsFromResponse(list(123, 123))).toEqual(expected);
+		const duplicate = list(123).replace("News & more", "Later copy");
+		expect(parsePostsFromResponse(`${list(123, 123)}\n${duplicate}`)).toEqual(expected);
 		expect(parseDamoangRss(item + item)).toEqual(expected);
+	});
+
+	it("keeps the canonical post and literal title when the fallback feed uses CDATA", () => {
+		const xml = `<item>
+			<title><![CDATA[News &amp; more]]></title>
+			<link><![CDATA[https://damoang.net/new/123/?from=rss#top]]></link>
+			<pubDate>Fri, 11 Dec 2026 16:30:00 GMT</pubDate>
+		</item>`;
+		expect(parseDamoangRss(xml)).toMatchObject([
+			{ title: "News &amp; more", url: "https://damoang.net/new/123" },
+		]);
 	});
 
 	it("skips notices, deletions, malformed references and invalid dates", () => {
