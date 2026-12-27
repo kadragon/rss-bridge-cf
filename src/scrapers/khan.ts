@@ -9,8 +9,7 @@ export class KhanScraper implements NewspaperScraper {
 	private readonly url = "https://www.khan.co.kr/opinion/editorial/articles";
 
 	async scrape(): Promise<ScrapedArticle[]> {
-		const response = await fetchWithRetry(this.url);
-		const html = await response.text();
+		const html = await fetchWithRetry(this.url);
 		return this.parse(html);
 	}
 

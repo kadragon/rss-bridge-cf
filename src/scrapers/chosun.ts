@@ -43,17 +43,17 @@ export class ChosunScraper implements NewspaperScraper {
 
 	async scrape(): Promise<ScrapedArticle[]> {
 		const apiArticles = await this.tryListing("API", async () => {
-			const response = await fetchWithRetry(API_URL, {
+			const text = await fetchWithRetry(API_URL, {
 				headers: { Accept: "application/json" },
 			});
-			return this.parseApi(await response.json());
+			return this.parseApi(JSON.parse(text));
 		});
 		if (apiArticles.length > 0) return apiArticles;
 
 		// HTML page with cached story feeds
 		const pageArticles = await this.tryListing("editorial page", async () => {
-			const response = await fetchWithRetry(EDITORIAL_PAGE_URL);
-			return this.parse(await response.text());
+			const text = await fetchWithRetry(EDITORIAL_PAGE_URL);
+			return this.parse(text);
 		});
 		if (pageArticles.length > 0) return pageArticles;
 
@@ -63,10 +63,10 @@ export class ChosunScraper implements NewspaperScraper {
 	/** Google News search, whose links are wrapper URLs instead of publisher URLs. */
 	async scrapeFallback(): Promise<ScrapedArticle[]> {
 		const articles = await this.tryListing("Google News", async () => {
-			const response = await fetchWithRetry(GOOGLE_NEWS_RSS_URL, {
+			const text = await fetchWithRetry(GOOGLE_NEWS_RSS_URL, {
 				headers: { Accept: "application/rss+xml, application/xml, text/xml" },
 			});
-			return this.parseGoogleRss(await response.text());
+			return this.parseGoogleRss(text);
 		});
 		if (articles.length > 0) return articles;
 

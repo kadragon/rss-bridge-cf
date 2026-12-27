@@ -74,12 +74,13 @@ export async function fillOpinionPreviews(
 	});
 	for (const item of pending) {
 		try {
-			const response = await fetchWithRetry(
+			const head = await fetchWithRetry(
 				item.url,
 				{ redirect: "manual", signal: AbortSignal.timeout(5000) },
 				0,
+				readHead,
 			);
-			item.summary = preview(await readHead(response), item.title);
+			item.summary = preview(head, item.title);
 		} catch (error) {
 			console.warn(`[CRON] Preview unavailable for ${item.url}`, error);
 		}

@@ -25,7 +25,7 @@ function listingDate(value: unknown): string | null {
 }
 
 async function listing(url: string, body?: string): Promise<Row> {
-	const response = await fetchWithRetry(
+	const text = await fetchWithRetry(
 		url,
 		{
 			...(body && {
@@ -36,7 +36,7 @@ async function listing(url: string, body?: string): Promise<Row> {
 		},
 		1,
 	);
-	return response.json<Row>();
+	return JSON.parse(text);
 }
 
 function reportUrl(value: unknown): string | null {

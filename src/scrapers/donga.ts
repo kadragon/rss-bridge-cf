@@ -10,10 +10,9 @@ export class DongaScraper implements NewspaperScraper {
 	private readonly url = "https://rss.donga.com/editorials.xml";
 
 	async scrape(): Promise<ScrapedArticle[]> {
-		const response = await fetchWithRetry(this.url, {
+		const xml = await fetchWithRetry(this.url, {
 			headers: { Accept: "application/rss+xml, application/xml, text/xml" },
 		});
-		const xml = await response.text();
 		return this.parse(xml);
 	}
 

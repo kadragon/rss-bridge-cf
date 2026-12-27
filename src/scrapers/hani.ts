@@ -16,8 +16,7 @@ export class HaniScraper implements NewspaperScraper {
 	private readonly url = "https://www.hani.co.kr/arti/opinion/editorial";
 
 	async scrape(): Promise<ScrapedArticle[]> {
-		const response = await fetchWithRetry(this.url);
-		const html = await response.text();
+		const html = await fetchWithRetry(this.url);
 		return this.parse(html);
 	}
 

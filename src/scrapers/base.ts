@@ -11,7 +11,8 @@ export async function fetchWithRetry(
 	url: string,
 	options: RequestInit = {},
 	maxRetries = 2,
-): Promise<Response> {
+	readBody: (response: Response) => Promise<string> = (response) => response.text(),
+): Promise<string> {
 	const mergedOptions: RequestInit = {
 		...options,
 		headers: {
@@ -29,7 +30,8 @@ export async function fetchWithRetry(
 				signal: options.signal ?? AbortSignal.timeout(15_000),
 			});
 			if (response.ok) {
-				return response;
+				// The deadline can abort the stream after headers have arrived.
+				return await readBody(response);
 			}
 			lastError = new Error(`HTTP ${response.status}: ${response.statusText}`);
 			await response.body?.cancel().catch((error) => {
