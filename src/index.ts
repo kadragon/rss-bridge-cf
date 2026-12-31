@@ -13,7 +13,7 @@ app.route("/api/feed", feed);
 
 export default {
 	fetch: app.fetch,
-	async scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext) {
-		ctx.waitUntil(handleCron(env.DB));
+	async scheduled(_event: ScheduledController, env: Env) {
+		await handleCron(env.DB);
 	},
 };

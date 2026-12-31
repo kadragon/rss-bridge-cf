@@ -6,6 +6,7 @@ import {
 	insertUnstoredTitles,
 	storedSummaries,
 } from "../../src/db/repository";
+import worker from "../../src/index";
 import { DamoangScraper } from "../../src/scrapers/damoang";
 import { getAllScrapers } from "../../src/scrapers/index";
 import { getPublicScrapers } from "../../src/scrapers/public";
@@ -191,6 +192,34 @@ describe("Hourly feed collection", () => {
 		expect(storedSummaries).toHaveBeenCalledTimes(2);
 		expect(applyScrapeResults).toHaveBeenCalledExactlyOnceWith(db, "한겨레", [article], false);
 		expect(insertArticles).not.toHaveBeenCalled();
+	});
+
+	it("rejects the scheduled run after logging every failed source", async () => {
+		vi.mocked(getAllScrapers).mockReturnValue([
+			{
+				name: "Paper",
+				origin: "https://example.org",
+				scrape: vi.fn().mockRejectedValue("offline"),
+			},
+		]);
+		vi.spyOn(DamoangScraper.prototype, "scrape").mockRejectedValue(new Error("timeout"));
+		const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+		await expect(worker.scheduled({} as ScheduledController, { DB: db })).rejects.toThrow(
+			"All collection jobs failed",
+		);
+		expect(log).toHaveBeenCalledWith("[CRON] Paper: error - offline");
+		expect(log).toHaveBeenCalledWith("[CRON] 다모앙 뉴스: error - timeout");
+	});
+
+	it("completes a scheduled run when the only successful source inserts nothing", async () => {
+		vi.mocked(getAllScrapers).mockReturnValue([]);
+		vi.spyOn(DamoangScraper.prototype, "scrape").mockRejectedValue(new Error("offline"));
+		vi.mocked(getPublicScrapers).mockReturnValue([{ name: "Report", scrape: async () => [] }]);
+		vi.mocked(insertArticles).mockResolvedValueOnce(0);
+
+		await expect(worker.scheduled({} as ScheduledController, { DB: db })).resolves.toBeUndefined();
+		expect(insertArticles).toHaveBeenCalledExactlyOnceWith(db, "Report", []);
 	});
 
 	it("keeps newspaper results when Damoang is unavailable", async () => {

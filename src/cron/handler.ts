@@ -101,5 +101,8 @@ export async function handleCron(db: D1Database) {
 	}
 
 	console.log(`[CRON] Total inserted: ${totalInserted}`);
+	if (settled.every((result) => result.status === "rejected")) {
+		throw new Error("All collection jobs failed");
+	}
 	return { results, totalInserted };
 }
