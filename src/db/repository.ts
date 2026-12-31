@@ -88,24 +88,55 @@ export async function insertUnstoredTitles(
 	newspaper: string,
 	articles: ScrapedArticle[],
 ): Promise<number> {
-	const { results } = await db
-		.prepare(
-			`SELECT title FROM articles WHERE newspaper = ?1
-			 UNION ALL
-			 SELECT aliases.title FROM article_title_aliases AS aliases
-			 JOIN articles ON articles.id = aliases.article_id
-			 WHERE articles.newspaper = ?1`,
-		)
-		.bind(newspaper)
-		.all<{ title: string }>();
-	const seen = new Set(results.flatMap(({ title }) => storedTitleKeys(title, newspaper)));
-	const unstored = articles.filter(({ title }) => {
-		const key = titleKey(title);
-		if (seen.has(key)) return false;
-		seen.add(key);
-		return true;
-	});
-	return insertArticles(db, newspaper, unstored);
+	const titles = db.prepare(
+		`SELECT id, title FROM articles WHERE newspaper = ?1 AND id > ?2
+		 UNION ALL
+		 SELECT articles.id, aliases.title FROM article_title_aliases AS aliases
+		 JOIN articles ON articles.id = aliases.article_id
+		 WHERE articles.newspaper = ?1 AND articles.id > ?2`,
+	);
+	const insert = db.prepare(
+		`INSERT INTO articles (newspaper, title, url, summary, published_at, scraped_at)
+		 SELECT ?1, value ->> '$.title', value ->> '$.url', value ->> '$.summary',
+		        value ->> '$.published_at', ?2
+		 FROM json_each(?3)
+		 WHERE NOT EXISTS (SELECT 1 FROM articles WHERE newspaper = ?1 AND id > ?4)
+		 ON CONFLICT(url) DO UPDATE SET summary = excluded.summary
+		 WHERE articles.newspaper = excluded.newspaper
+		   AND excluded.summary IS NOT NULL
+		   AND (articles.summary IS NULL OR (articles.summary = '' AND excluded.summary <> ''))
+		 RETURNING id, title`,
+	);
+
+	// Normalize in JS. Autoincrement IDs let us check only newer rows on a retry.
+	let lastId = 0;
+	let pending = articles;
+	let { results } = await titles.bind(newspaper, lastId).all<{ id: number; title: string }>();
+	for (;;) {
+		const seen = new Set<string>();
+		for (const { id, title } of results) {
+			lastId = Math.max(lastId, id);
+			for (const key of storedTitleKeys(title, newspaper)) seen.add(key);
+		}
+		pending = pending.filter(({ title }) => {
+			const key = titleKey(title);
+			if (seen.has(key)) return false;
+			seen.add(key);
+			return true;
+		});
+		if (!pending.length) return 0;
+
+		// In one transaction, either read competing inserts or write our candidates.
+		const [competing, written] = await db.batch<{ id: number; title: string }>([
+			titles.bind(newspaper, lastId),
+			insert.bind(newspaper, toKstIso(new Date()), JSON.stringify(pending), lastId),
+		]);
+		if (!competing.results.length) {
+			// A summary fill returns an existing ID. Only new rows count.
+			return new Set(written.results.map(({ id }) => id).filter((id) => id > lastId)).size;
+		}
+		results = competing.results;
+	}
 }
 
 /**

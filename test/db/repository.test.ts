@@ -229,6 +229,38 @@ describe("Scrape reconciliation", () => {
 		expect(await insertUnstoredTitles(db, name, [wrapped])).toBe(0);
 	});
 
+	it("deduplicates concurrent fallback titles only within the same newspaper", async () => {
+		const story = article("headline");
+		const counts = await Promise.all([
+			insertUnstoredTitles(db, name, [story]),
+			insertUnstoredTitles(db, name, [{ ...story, url: article("alternate").url }]),
+			insertUnstoredTitles(db, "경향신문", [article(story.title, 1, "경향신문")]),
+		]);
+
+		expect(counts.slice(0, 2).sort()).toEqual([0, 1]);
+		expect(counts[2]).toBe(1);
+		const rows = await getAllArticlesForFeed(db, 50);
+		expect(rows.map((row) => row.newspaper).sort()).toEqual(["경향신문", name]);
+	});
+
+	it("stores a shared fallback title once across concurrent listings and keeps both unique titles", async () => {
+		const counts = await Promise.all([
+			insertUnstoredTitles(db, name, [
+				{ ...article("first"), title: "“교육” 개혁" },
+				article("one"),
+			]),
+			insertUnstoredTitles(db, name, [
+				{ ...article("second"), title: '"교육"  개혁'.normalize("NFD") },
+				article("two"),
+			]),
+		]);
+
+		expect(counts.sort()).toEqual([1, 2]);
+		const rows = await getAllArticlesForFeed(db, 50);
+		expect(rows).toHaveLength(3);
+		expect(rows.map((row) => row.title)).toEqual(expect.arrayContaining(["one", "two"]));
+	});
+
 	it("adds only unstored titles from a fallback listing and keeps stored articles", async () => {
 		const stored = { ...article("stored"), title: "“계엄 반대” 성명, 왜" };
 		const removed = article("removed");
