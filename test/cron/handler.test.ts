@@ -15,13 +15,19 @@ vi.mock("../../src/scrapers/index", () => ({ getAllScrapers: vi.fn() }));
 vi.mock("../../src/scrapers/public", () => ({ getPublicScrapers: vi.fn() }));
 vi.mock("../../src/db/repository", () => ({
 	applyScrapeResults: vi.fn().mockResolvedValue({ inserted: 2, removed: 0, restored: 0 }),
-	insertArticles: vi.fn().mockResolvedValue(1),
+	insertArticles: vi.fn(async (_db, _name, rows) => rows.length),
 	insertUnstoredTitles: vi.fn().mockResolvedValue(3),
 	storedSummaries: vi.fn().mockResolvedValue(new Map()),
 }));
 
 describe("Hourly feed collection", () => {
 	const db = {} as D1Database;
+	const listedArticle = {
+		title: "Report",
+		url: "https://example.org/report",
+		summary: "Summary",
+		published_at: "2026-12-12T01:30:00+09:00",
+	};
 
 	beforeEach(() => {
 		vi.mocked(getPublicScrapers).mockReturnValue([]);
@@ -212,19 +218,39 @@ describe("Hourly feed collection", () => {
 		expect(log).toHaveBeenCalledWith("[CRON] 다모앙 뉴스: error - timeout");
 	});
 
+	it.each(["empty", "failed"])("rejects empty listings when Damoang is %s", async (status) => {
+		vi.mocked(getAllScrapers).mockReturnValue([
+			{ name: "Paper", origin: "https://example.org", scrape: async () => [] },
+		]);
+		vi.mocked(applyScrapeResults).mockResolvedValueOnce({ inserted: 0, removed: 0, restored: 0 });
+		const scrape = vi.spyOn(DamoangScraper.prototype, "scrape");
+		if (status === "failed") scrape.mockRejectedValue(new Error("offline"));
+		else scrape.mockResolvedValue({ articles: [], fetchDetails: false });
+		vi.mocked(getPublicScrapers).mockReturnValue([{ name: "Report", scrape: async () => [] }]);
+		const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+		await expect(worker.scheduled({} as ScheduledController, { DB: db })).rejects.toThrow(
+			"No usable listings",
+		);
+		expect(insertArticles).toHaveBeenCalledWith(db, "Report", []);
+		expect(log).toHaveBeenCalledWith("[CRON] Total inserted: 0");
+	});
+
 	it("completes a scheduled run when the only successful source inserts nothing", async () => {
 		vi.mocked(getAllScrapers).mockReturnValue([]);
 		vi.spyOn(DamoangScraper.prototype, "scrape").mockRejectedValue(new Error("offline"));
-		vi.mocked(getPublicScrapers).mockReturnValue([{ name: "Report", scrape: async () => [] }]);
+		vi.mocked(getPublicScrapers).mockReturnValue([
+			{ name: "Report", scrape: async () => [listedArticle] },
+		]);
 		vi.mocked(insertArticles).mockResolvedValueOnce(0);
 
 		await expect(worker.scheduled({} as ScheduledController, { DB: db })).resolves.toBeUndefined();
-		expect(insertArticles).toHaveBeenCalledExactlyOnceWith(db, "Report", []);
+		expect(insertArticles).toHaveBeenCalledExactlyOnceWith(db, "Report", [listedArticle]);
 	});
 
 	it("keeps newspaper results when Damoang is unavailable", async () => {
 		vi.mocked(getAllScrapers).mockReturnValue([
-			{ name: "한겨레", origin: "https://www.hani.co.kr", scrape: async () => [] },
+			{ name: "한겨레", origin: "https://www.hani.co.kr", scrape: async () => [listedArticle] },
 		]);
 		vi.spyOn(DamoangScraper.prototype, "scrape").mockRejectedValue(new Error("unavailable"));
 		const log = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -244,7 +270,7 @@ describe("Hourly feed collection", () => {
 			},
 		]);
 		vi.spyOn(DamoangScraper.prototype, "scrape").mockResolvedValue({
-			articles: [],
+			articles: [listedArticle],
 			fetchDetails: false,
 		});
 		const result = await handleCron(db);
