@@ -16,7 +16,9 @@ Unknown sources return 404. The renderer escapes XML, formats publication times 
 
 ## Scheduled collection
 
-`src/cron/handler.ts` runs the collectors independently with `Promise.allSettled`. A failure at one source leaves other results available.
+`src/cron/handler.ts` runs the collectors independently with `Promise.allSettled`. After logging each result and the total, the scheduled run fails if no job completed with at least one parsed article. This includes a mix of errors and empty lists. A single nonempty listing, including a fallback, is enough even if every article was already stored.
+
+The current sources include snapshots of recent articles that still list older entries during quiet hours. Individual sources can legitimately return empty lists. An entire run without entries is unexpected. Revisit this rule if all sources switch to returning only new items.
 
 - `src/scrapers/index.ts` registers newspaper scrapers. Each returns `ScrapedArticle[]` from the listing. The cron job passes the scraper's `name` to the repository, which stores it with every article. RSS listings are read through `src/parsers/rss.ts`. The repository marks missing recent entries as removed and restores entries that reappear. An empty listing skips removal. When Chosun or Hani skips unreadable rows, the collector still stores and restores valid articles but leaves missing URLs visible. When a scraper with a `scrapeFallback()` listing fails, that listing only adds articles whose title is not stored yet. Chosun corrections retain the old headline in `article_title_aliases`. Both fallback insertion and copy removal match current and previous headlines, including legacy publisher suffixes. It never marks or restores articles. After a later publisher listing succeeds, the repository marks Google News copies of stored publisher articles as removed, whatever their age.
 - `src/scrapers/damoang.ts` uses `src/parsers/damoang.ts` to read public list and detail responses. It checks stored text before fetching up to 12 details with concurrency three. The official feed supplies titles and links when the listing is unavailable.

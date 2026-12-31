@@ -25,8 +25,9 @@ async function collectNewspaper(db: D1Database, scraper: NewspaperScraper) {
 	} catch (error) {
 		if (!scraper.scrapeFallback) throw error;
 		console.warn(`[CRON] Using the fallback listing for ${scraper.name}`, error);
-		const inserted = await insertUnstoredTitles(db, scraper.name, await scraper.scrapeFallback());
-		return { inserted, removed: 0, restored: 0 };
+		articles = await scraper.scrapeFallback();
+		const inserted = await insertUnstoredTitles(db, scraper.name, articles);
+		return { inserted, removed: 0, restored: 0, hasListings: articles.length > 0 };
 	}
 	const missing = articles.filter((article) => !article.summary);
 	if (missing.length) {
@@ -41,12 +42,13 @@ async function collectNewspaper(db: D1Database, scraper: NewspaperScraper) {
 			console.warn(`[CRON] Skipping previews for ${scraper.name}`, error);
 		}
 	}
-	return applyScrapeResults(db, scraper.name, articles, scraper.incomplete ?? false);
+	const counts = await applyScrapeResults(db, scraper.name, articles, scraper.incomplete ?? false);
+	return { ...counts, hasListings: articles.length > 0 };
 }
 
 async function insertOnly(db: D1Database, newspaper: string, articles: ScrapedArticle[]) {
 	const inserted = await insertArticles(db, newspaper, articles);
-	return { inserted, removed: 0, restored: 0 };
+	return { inserted, removed: 0, restored: 0, hasListings: articles.length > 0 };
 }
 
 async function collectDamoang(db: D1Database, scraper: DamoangScraper) {
@@ -103,6 +105,9 @@ export async function handleCron(db: D1Database) {
 	console.log(`[CRON] Total inserted: ${totalInserted}`);
 	if (settled.every((result) => result.status === "rejected")) {
 		throw new Error("All collection jobs failed");
+	}
+	if (!settled.some((result) => result.status === "fulfilled" && result.value.hasListings)) {
+		throw new Error("No usable listings from any collection job");
 	}
 	return { results, totalInserted };
 }
