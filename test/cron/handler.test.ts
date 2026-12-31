@@ -51,11 +51,17 @@ describe("Hourly feed collection", () => {
 				new Response(JSON.stringify({ data: [{ transformedPostContent: 1 }, "<p>Content</p>"] })),
 			);
 		vi.stubGlobal("fetch", fetch);
+		let savedSummaries: (string | null)[] = [];
+		vi.mocked(insertArticles).mockImplementationOnce(async (_db, _name, rows) => {
+			savedSummaries = rows.map((row) => row.summary);
+			return 1;
+		});
 		await handleCron(db);
 		expect(fetch).toHaveBeenCalledExactlyOnceWith(
 			"https://damoang.net/new/2/__data.json",
 			expect.anything(),
 		);
+		expect(savedSummaries).toEqual([null, "Content"]);
 		expect(insertArticles).toHaveBeenCalledExactlyOnceWith(db, "다모앙 뉴스", [
 			expect.objectContaining({ summary: null }),
 			expect.objectContaining({ summary: "Content" }),
@@ -94,6 +100,11 @@ describe("Hourly feed collection", () => {
 			.mockRejectedValueOnce(new Error("timeout"))
 			.mockResolvedValueOnce(new Response("<meta content='짧은 글' property='og:description'>"));
 		vi.stubGlobal("fetch", fetch);
+		let savedSummaries: (string | null)[] = [];
+		vi.mocked(applyScrapeResults).mockImplementationOnce(async (_db, _name, rows) => {
+			savedSummaries = rows.map((row) => row.summary);
+			return { inserted: 2, removed: 0, restored: 0 };
+		});
 		await handleCron(db);
 		expect(storedSummaries).toHaveBeenCalledWith(
 			db,
@@ -107,7 +118,7 @@ describe("Hourly feed collection", () => {
 			articles[4].url,
 			expect.objectContaining({ redirect: "manual" }),
 		);
-		expect(articles.map((item) => item.summary)).toEqual([
+		expect(savedSummaries).toEqual([
 			"From list",
 			null,
 			null,
