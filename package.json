@@ -17,17 +17,17 @@
 		"check:boundaries": "! grep -rn \"\\.prepare(\" src --include=\"*.ts\" --exclude-dir=db && ! grep -rn \"toISOString()\" src --include=\"*.ts\""
 	},
 	"dependencies": {
-		"hono": "^5.0.5"
+		"hono": "^5.0.6"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.12",
 		"@cloudflare/vite-plugin": "^2.0.0",
 		"@cloudflare/vitest-pool-workers": "^0.23.0",
-		"@cloudflare/workers-types": "^5.20261217.1",
+		"@cloudflare/workers-types": "^5.20261227.1",
 		"cf": "1.4.0",
 		"lefthook": "^2.3.3",
 		"typescript": "^7.1.2",
-		"vite": "^8.0.0",
+		"vite": "^8.4.6",
 		"vitest": "^5.1.2",
 		"wrangler": "^4.177.0"
 	}
